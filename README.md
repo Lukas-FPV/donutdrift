@@ -14,7 +14,7 @@ Dein Lieferwagen zieht eine Zuckerguss-Spur. Kreuzt du sie, schliesst sich ein R
 | Pause | Esc oder P | Start | Pause-Knopf oben rechts |
 
 ## Inhalt
-15 Wellen und Endlosmodus, 3 Bosse, 5 Wagen (4 freischaltbar), 9 Waffen mit 4 Stufen, 50 Teile,
+15 Wellen und Endlosmodus, 3 Bosse, 11 Autos (10 freischaltbar, 6 davon in der Tuning-Halle), 9 Waffen mit 4 Stufen, 50 Teile,
 3 Schwierigkeitsgrade, eigene Grafik, Musik und Soundeffekte (alles per Code erzeugt).
 
 ## Tipps
@@ -32,3 +32,9 @@ Dein Lieferwagen zieht eine Zuckerguss-Spur. Kreuzt du sie, schliesst sich ein R
 - **Mutationen:** ab Welle 2 ändert jede Welle die Regeln (Rushhour, Blackout, Glatteis, Elite-Jagd, Zuckersturm, Sauerregen).
 - **Arena-Gefahren:** Hafen = Kranlasten, Markt = Einkaufswagen, Burg = Säurestrahlen. Treffen auch Gegner.
 - **Aufträge:** ein Bonus-Ziel pro Welle. **Story:** Prolog, Fahrer-Sprüche, Boss-Niederlagen. 4. Schärfegrad «Alarm».
+
+## Neu in V4
+- **Neues Menü-Design:** dunkle Panels, klare Karten in Seltenheitsfarben, grüne und rote Werte.
+- **Garage als Autowahl:** Donut-Werkstatt und Tuning-Halle, die Autos stehen in 3D in ihren Garagen. Scrollen mit Pfeilen, Mausrad, Ziehen oder Tasten.
+- **6 neue Autos:** Mokka Muscle, Zuckerrausch GT, Mitternachts-Croissant, Sahne-Kampfpanzer, Die Zitronenpresse und die legendäre Goldene Glasur.
+- **Härteres Freischalten:** die neuen Autos brauchen Siege, Siege auf hohen Schärfegraden, riesige Ringe oder Welle 25 im Endlosmodus.
