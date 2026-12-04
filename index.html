@@ -858,6 +858,27 @@
 .dd-unlockcard b { font-size: 22px; color: var(--car); text-shadow: var(--outline-s); }
 .dd-unlockcard span { font-size: 13px; color: #e8d05a; opacity: 1; }
 .dd-unlocklist.n2 .dd-unlockcard, .dd-unlocklist.n3 .dd-unlockcard { padding: 0; gap: 10px; }
+#ui ::-webkit-scrollbar-thumb { background: #5a5a5a; border: 0; border-radius: 4px; }
+#ui ::-webkit-scrollbar-track { background: rgba(0, 0, 0, .3); border-radius: 4px; }
+#ui ::-webkit-scrollbar-corner { background: transparent; }
+#ui ::-webkit-scrollbar { width: 8px; height: 8px; }
+.dd-items { gap: 7px; }
+.dd-chip { width: 52px; height: 52px; }
+#ui .dd-gpick { pointer-events: none; }
+
+/* ---- V5: weapon classes / set bonuses ---- */
+#ui .dd-section h3 { align-items: center; gap: 8px; }
+#ui .dd-sets { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 5px; margin: 0 4px; min-width: 0; }
+#ui .dd-set { --c: #c3c8dc; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px 0 6px; font-size: 11.5px; font-family: inherit; color: #bdbdbd; background: #141414; border: 1px solid #2c2c2c; border-radius: 5px; text-shadow: none; cursor: default; pointer-events: auto; }
+#ui .dd-set i { width: 7px; height: 7px; border-radius: 2px; background: var(--c); opacity: .45; }
+#ui .dd-set b { color: #8a8a8a; font-size: 11px; }
+#ui .dd-set.on { color: #fff; border-color: color-mix(in srgb, var(--c) 55%, #2c2c2c); background: color-mix(in srgb, var(--c) 14%, #111); }
+#ui .dd-set.on i { opacity: 1; }
+#ui .dd-set.on b { color: var(--c); }
+#ui .dd-set.is-focus { outline: 2px solid #fff; outline-offset: 1px; }
+#ui .dd-setstep { display: flex; gap: 8px; font-size: 12.5px; color: #8a8a8a; margin-top: 4px; }
+#ui .dd-setstep b { min-width: 22px; color: #8a8a8a; }
+#ui .dd-setstep.got, #ui .dd-setstep.got b { color: #5fdc5f; }
 
 </style>
 </head>
@@ -979,6 +1000,7 @@
     apply(run.car.mods);
     run.statMods.forEach(apply);
     if (DD.Items && DD.Items.mods) DD.Items.mods(run).forEach(apply);
+    if (DD.Weapons && DD.Weapons.setMods) DD.Weapons.setMods(run).forEach(apply);
     s.maxHp = Math.max(10, Math.round(s.maxHp));
     s.dodge = DD.clamp(s.dodge, 0, 0.6);
     s.crit = DD.clamp(s.crit, 0, 1);
@@ -2950,6 +2972,54 @@
       cel(c, pCirc(14, 0, 10), 'rgba(200,240,255,0.55)', { dark: 'rgba(120,170,220,0.6)', sx: 1, sy: 1, lw: 2.2,
         inner: (cc) => { const cols = ['#ff4a8a', '#ffe14a', '#3fd5ff', '#7dff6a', '#b57bff']; let i = 0; for (const p of [[10, 3], [15, 5], [19, 1], [12, -3], [17, -4]]) { cc.beginPath(); cc.arc(p[0], p[1], 3, 0, TAU); cc.fillStyle = cols[i++]; cc.fill(); } } });
       dot(c, 10, -5, 2, 'rgba(255,255,255,0.9)');
+    },
+    flame(c) {
+      cel(c, pRR(4, -3.5, 21, 7, 3), '#6c6f86', { sx: 0, sy: 1, lw: 2 });
+      cel(c, pRR(23, -5.5, 6, 11, 2), '#3a3150', { sx: 0, sy: 1, lw: 2 });
+      cel(c, (cc) => { cc.moveTo(30, -4); cc.quadraticCurveTo(37, -7, 39, 0); cc.quadraticCurveTo(37, 7, 30, 4); cc.closePath(); }, '#ffd34a', { sx: 0, sy: 0, lw: 1.6 });
+      cel(c, pRR(-10, -9, 17, 18, 6), '#ff8a2a', { dark: '#c0501a', sx: 1, sy: 2, lw: 2.4, hl: [-6, -5, 3, 2, 0] });
+      line(c, [-3, -9, -3, 9], 1.6, '#7a2a10');
+    },
+    rocket(c) {
+      cel(c, pRR(-9, -10, 32, 20, 4), '#4a6b3a', { dark: '#2e4524', sx: 1, sy: 2, lw: 2.4, hl: [-2, -7, 10, 1.6, 0] });
+      for (const y of [-4.6, 4.6]) { flat(c, pCirc(23, y, 3.8), '#1e1a28', 1.6); dot(c, 23, y, 2.2, '#ff4a4a'); }
+      cel(c, pRR(-4, -13, 12, 4, 2), '#ffd34a', { sx: 0, sy: 1, lw: 1.6 });
+    },
+    laser(c) {
+      cel(c, pPoly([-8, -7, 14, -5, 31, -2.6, 31, 2.6, 14, 5, -8, 7]), '#e9edf5', { dark: '#9aa0b8', sx: 0, sy: 2, lw: 2.2 });
+      line(c, [2, 0, 27, 0], 2, '#ff5fd8');
+      cel(c, pCirc(32, 0, 3.6), '#ff8cf0', { sx: 0.5, sy: 0.5, lw: 1.6 });
+      cel(c, pRR(-10, -6.5, 11, 13, 3), '#ff5fd8', { dark: '#b8308f', sx: 1, sy: 1, lw: 2 });
+    },
+    hammer(c) {
+      line(c, [-3, 0, 11, 0], 5, INK); line(c, [-3, 0, 11, 0], 2.6, '#8a5530');
+      cel(c, pRR(10, -14, 15, 28, 7), '#e8c08a', { dark: '#b88a52', sx: 2, sy: 0, lw: 2.4, hl: [13, -9, 2, 7, 0] });
+      for (const y of [[-14, -19], [14, 19]]) { line(c, [17.5, y[0], 17.5, y[1]], 4.5, INK); line(c, [17.5, y[0], 17.5, y[1]], 2.2, '#8a5530'); }
+    },
+    gatling(c) {
+      for (const y of [-5, 0, 5]) cel(c, pRR(6, y - 2.1, 27, 4.2, 2), '#5c3a24', { sx: 0, sy: 1, lw: 1.8 });
+      flat(c, pRR(14, -8, 4, 16, 1.5), '#c3c8dc', 1.8); flat(c, pRR(29, -8, 4, 16, 1.5), '#c3c8dc', 1.8);
+      cel(c, pRR(-10, -9, 18, 18, 5), '#7a4a2a', { dark: '#4a2a14', sx: 1, sy: 2, lw: 2.4, hl: [-6, -5, 3, 2, 0] });
+    },
+    coin(c) {
+      line(c, [2, 0, 14, 0], 5, INK); line(c, [2, 0, 14, 0], 2.6, '#8a5530');
+      for (const s of [-1, 1]) { line(c, [14, 0, 24, s * 9], 5, INK); line(c, [14, 0, 24, s * 9], 2.6, '#8a5530'); }
+      line(c, [24, -9, 27, 0, 24, 9], 1.2, '#ff5fa2');
+      cel(c, pCirc(27, 0, 5), '#ffcf3a', { dark: '#c27a12', sx: 1, sy: 1, lw: 1.8 });
+      cel(c, pRR(-9, -7, 14, 14, 4), '#ffcf3a', { dark: '#c27a12', sx: 1, sy: 1.5, lw: 2.2 });
+    },
+    syringe(c) {
+      cel(c, pRR(-5, -5, 26, 10, 3), '#e9f6ff', { dark: '#a8c8e0', sx: 0, sy: 1.5, lw: 2.2,
+        inner: (cc) => { cc.fillStyle = '#7dffb2'; cc.fillRect(6, -5, 15, 10); } });
+      for (let x = 8; x < 20; x += 4) line(c, [x, -5, x, -2], 1, INK);
+      flat(c, pRR(-11, -7, 6, 14, 1.5), '#6c6f86', 1.8);
+      line(c, [21, 0, 34, 0], 1.6, '#c3c8dc');
+    },
+    frost(c) {
+      cel(c, pRR(-9, -10, 21, 20, 6), '#3a6aa8', { dark: '#1e3a66', sx: 1, sy: 2, lw: 2.4 });
+      cel(c, pEll(17, 0, 6, 10, 0), '#1e3a66', { sx: 0, sy: 0, lw: 2.2 });
+      cel(c, pCirc(17, 0, 5.6), '#bff0ff', { dark: '#6fb6e8', sx: 1, sy: 1, lw: 1.6, hl: [15, -2, 2, 1.4, -0.5] });
+      for (let i = 0; i < 3; i++) { const a = (i * TAU) / 6; line(c, [-1 - Math.cos(a) * 5, -Math.sin(a) * 5, -1 + Math.cos(a) * 5, Math.sin(a) * 5], 1.4, '#dff8ff'); }
     }
   };
   function pretzelShape(c) { // design ~ 44 units wide, centred
@@ -3063,8 +3133,55 @@
     },
     pretzel(tier) {
       return cached('pj_pretzel' + tier, 64, (c) => { c.scale(1.5, 1.5); pretzelShape(c); });
+    },
+    flame() {
+      return cached('pj_flame', 64, (c) => { haloDraw(c, '#ff5a2a', 50, 0.85); haloDraw(c, '#ffb03b', 34, 0.9); haloDraw(c, '#fff3b0', 16, 0.9); });
+    },
+    rocket(tier) {
+      return cached('pj_rocket' + tier, 96, (c) => {
+        cel(c, (cc) => { cc.moveTo(-30, 0); cc.lineTo(-46, -12); cc.lineTo(-46, 12); cc.closePath(); }, '#ffd34a', { sx: 0, sy: 0, lw: 0 });
+        cel(c, pPoly([-26, -9, -36, -18, -30, -9]), '#ff4a4a', { sx: 0, sy: 0, lw: 3 });
+        cel(c, pPoly([-26, 9, -36, 18, -30, 9]), '#ff4a4a', { sx: 0, sy: 0, lw: 3 });
+        cel(c, pRR(-30, -9, 50, 18, 8), '#f4f0ff', { dark: '#c9bfe0', sx: 0, sy: 3, lw: 4, inner: (cc) => { cc.fillStyle = '#ff4a8a'; cc.fillRect(-8, -9, 7, 18); } });
+        cel(c, (cc) => { cc.moveTo(18, -9); cc.quadraticCurveTo(36, -6, 40, 0); cc.quadraticCurveTo(36, 6, 18, 9); cc.closePath(); }, '#ff4a4a', { dark: '#a8102a', sx: 0, sy: 2, lw: 4 });
+        if (tier >= 3) { c.beginPath(); star(c, -40, 0, 10, 4, 5, 0); c.fillStyle = '#fff6c0'; c.fill(); }
+      });
+    },
+    choc(tier) {
+      return cached('pj_choc' + tier, 48, (c) => {
+        if (tier >= 3) haloDraw(c, '#ffb03b', 46, 0.35);
+        cel(c, (cc) => { cc.moveTo(-26, 0); cc.quadraticCurveTo(-10, -20, 26, -2); cc.lineTo(26, 2); cc.quadraticCurveTo(-10, 20, -26, 0); cc.closePath(); }, '#7a4a2a', { dark: '#3a1d0e', sx: 0, sy: 4, lw: 5, hl: [-4, -7, 12, 3, 0.1], hlc: 'rgba(255,220,180,0.5)' });
+      });
+    },
+    coin() { return cached('pj_coin', 48, (c) => { c.scale(0.95, 0.95); ICON.coin(c); }); },
+    needle() {
+      return cached('pj_needle', 64, (c) => {
+        haloDraw(c, '#7dffb2', 30, 0.4);
+        line(c, [-30, 0, 34, 0], 7, INK); line(c, [-30, 0, 34, 0], 3.5, '#e9f6ff');
+        cel(c, pRR(-30, -7, 22, 14, 5), '#7dffb2', { sx: 0, sy: 2, lw: 3.5 });
+      });
+    },
+    frost(tier) {
+      return cached('pj_frost' + tier, 64, (c) => {
+        haloDraw(c, '#8fe3ff', 46, 0.45);
+        cel(c, pCirc(0, 0, 25), '#bff0ff', { dark: '#5fa8e8', sx: 6, sy: 6, lw: 5, hl: [-8, -9, 8, 5, -0.6], hlc: 'rgba(255,255,255,0.9)' });
+        for (let i = 0; i < 3; i++) { c.save(); c.rotate((i * TAU) / 6); line(c, [0, -14, 0, 14], 3, '#ffffff'); c.restore(); }
+      });
     }
   };
+  function beam(ctx, s) {
+    const fade = clamp(s.life / (s.life0 || 0.18), 0, 1);
+    const w = (s.width || 7) * (0.4 + 0.6 * fade);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.5 * fade; ctx.strokeStyle = '#ff5fd8'; ctx.lineWidth = w * 2.6;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    ctx.globalAlpha = fade; ctx.strokeStyle = '#ffd6f6'; ctx.lineWidth = w;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, w * 0.35); ctx.stroke();
+    ctx.restore();
+  }
 
   function projectile(ctx, s) {
     if (!s || !isFinite(s.x) || !isFinite(s.y)) return;
@@ -3088,6 +3205,25 @@
         case 'pretzel': blit(ctx, PROJ.pretzel(tier), s.x, s.y, r * 3.4, t * 14); break;
         case 'blade': blade(ctx, s.x, s.y, t * 20, tier); break;
         case 'gumball': mine(ctx, { x: s.x, y: s.y, t: t, r: r, armed: true }); break;
+        case 'flame': {
+          const fade = clamp(s.life / (s.life0 || 0.4), 0, 1);
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          blit(ctx, PROJ.flame(), s.x, s.y, r * 2.6, 0, 0.25 + 0.75 * fade);
+          ctx.restore();
+          break;
+        }
+        case 'rocket': blit(ctx, PROJ.rocket(tier), s.x, s.y, r * 5.4, s.angle || 0); break;
+        case 'beam': beam(ctx, s); break;
+        case 'choc': blit(ctx, PROJ.choc(tier), s.x, s.y, r * 5, s.angle || 0); break;
+        case 'coin': blit(ctx, PROJ.coin(), s.x, s.y, r * 3.2, s.angle || 0); break;
+        case 'needle': blit(ctx, PROJ.needle(), s.x, s.y, r * 5.5, s.angle || 0); break;
+        case 'frost': {
+          const z = Math.max(0, s.z || 0);
+          const sh = sprShadow(), sw = r * 2.4 * (1 - Math.min(0.5, z / 300));
+          ctx.globalAlpha = 0.8; ctx.drawImage(sh, s.x - sw / 2, s.y + r * 0.6 - sw * 0.19, sw, sw * 0.38); ctx.globalAlpha = 1;
+          blit(ctx, PROJ.frost(tier), s.x, s.y - z, r * 3 * (1 + z / 260), t * 3);
+          break;
+        }
         default: blit(ctx, PROJ.sprinkle(tier, 0), s.x, s.y, r * 4.4, s.angle || 0);
       }
     } catch (err) { /* never throw */ }
@@ -3539,7 +3675,14 @@
       cel(c, pRR(-8, -52, 16, 8, 3), '#ff2a4a', { sx: 0, sy: 2, lw: 4 });
     }
   };
-  function drawWeaponIcon(c, id) { (ICONW[id] || ICONW.sprinkler)(c); }
+  function drawWeaponIcon(c, id) {
+    if (ICONW[id]) return ICONW[id](c);
+    if (!TURDEF[id]) return ICONW.sprinkler(c);
+    // newer weapons: the turret itself, big and slightly tilted
+    c.rotate(-0.55); c.scale(2.25, 2.25); c.translate(-12, 0);
+    cel(c, pCirc(0, 0, 11), '#3a3150', { sx: 1.5, sy: 2, lw: 2.4 });
+    TURDEF[id](c);
+  }
   function bladeDesign(c, tier) {
     c.beginPath();
     for (let i = 0; i < 32; i++) { const a = (i / 32) * TAU, rr2 = i % 2 ? 34 : 39; if (i) c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); else c.moveTo(rr2, 0); }
@@ -5254,19 +5397,19 @@
       #dd-twist { position: fixed; left: 14px; top: 104px; z-index: 12; display: none; flex-direction: column; gap: 6px; width: 232px; pointer-events: none;
         font: 900 13px/1.25 "Arial Rounded MT Bold","Segoe UI Black",system-ui,sans-serif; color: #fff; }
       body.tc-on #dd-twist { top: 120px; transform: scale(1.15); transform-origin: top left; }
-      .dd-chip { padding: 7px 11px 8px; border-radius: 12px; background: rgba(24,10,44,.82); border: 3px solid var(--c,#ff5fa2); box-shadow: 0 3px 0 rgba(0,0,0,.35); animation: ddChipIn .45s cubic-bezier(.2,1.6,.4,1); }
-      .dd-chip { box-sizing: border-box; width: 100%; }
-      .dd-chip b { display: block; font-size: 11px; letter-spacing: 1.5px; color: var(--c,#ff5fa2); text-transform: uppercase; }
-      .dd-chip i { display: block; font-style: normal; font-weight: 700; opacity: .85; font-size: 12px; }
-      .dd-chip .bar { height: 7px; margin-top: 5px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; }
-      .dd-chip .bar span { display: block; height: 100%; width: 0; background: var(--c,#ff5fa2); transition: width .2s; }
-      .dd-chip.done { background: rgba(30,90,50,.9); border-color: #7dffb2; --c: #7dffb2; }
-      .dd-chip.fail { opacity: .55; filter: grayscale(.7); }
-      @keyframes ddChipIn { from { transform: translateX(-30px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }`;
+      .dd-tchip { padding: 7px 11px 8px; border-radius: 12px; background: rgba(24,10,44,.82); border: 3px solid var(--c,#ff5fa2); box-shadow: 0 3px 0 rgba(0,0,0,.35); animation: ddTChipIn .45s cubic-bezier(.2,1.6,.4,1); }
+      .dd-tchip { box-sizing: border-box; width: 100%; }
+      .dd-tchip b { display: block; font-size: 11px; letter-spacing: 1.5px; color: var(--c,#ff5fa2); text-transform: uppercase; }
+      .dd-tchip i { display: block; font-style: normal; font-weight: 700; opacity: .85; font-size: 12px; }
+      .dd-tchip .bar { height: 7px; margin-top: 5px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; }
+      .dd-tchip .bar span { display: block; height: 100%; width: 0; background: var(--c,#ff5fa2); transition: width .2s; }
+      .dd-tchip.done { background: rgba(30,90,50,.9); border-color: #7dffb2; --c: #7dffb2; }
+      .dd-tchip.fail { opacity: .55; filter: grayscale(.7); }
+      @keyframes ddTChipIn { from { transform: translateX(-30px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }`;
     document.head.appendChild(st);
     hud = document.createElement('div'); hud.id = 'dd-twist';
-    chipMod = document.createElement('div'); chipMod.className = 'dd-chip';
-    chipCt = document.createElement('div'); chipCt.className = 'dd-chip';
+    chipMod = document.createElement('div'); chipMod.className = 'dd-tchip';
+    chipCt = document.createElement('div'); chipCt.className = 'dd-tchip';
     hud.appendChild(chipMod); hud.appendChild(chipCt);
     document.body.appendChild(hud);
   }
@@ -5288,7 +5431,7 @@
       const k = 'c' + contract.id + contract.goal + contract.state + contract.n;
       if (chipCt.dataset.k !== k) {
         chipCt.dataset.k = k;
-        chipCt.className = 'dd-chip' + (contract.state === 'done' ? ' done' : contract.state === 'fail' ? ' fail' : '');
+        chipCt.className = 'dd-tchip' + (contract.state === 'done' ? ' done' : contract.state === 'fail' ? ' fail' : '');
         const prog = contract.id === 'clean' ? (contract.state === 'fail' ? 'Getroffen!' : contract.state === 'done' ? 'Geschafft!' : 'Bisher ohne Treffer') : contract.n + ' / ' + contract.goal;
         chipCt.innerHTML = '<b>' + (contract.state === 'done' ? 'Auftrag erfüllt' : 'Auftrag · +' + contract.reward + ' Streusel') + '</b><i>' + contract.label + '</i><i>' + prog + '</i>' +
           (contract.id === 'clean' ? '' : '<div class="bar"><span style="width:' + Math.round(pct * 100) + '%"></span></div>');
@@ -9688,9 +9831,156 @@
         { dmg: 54, cd: 1.4, range: 0, radius: 84, cap: 7 },
         { dmg: 80, cd: 1.3, range: 0, radius: 96, cap: 9 }
       ]
+    },
+    flame: {
+      name: 'Crème-brûlée-Brenner', basePrice: 27, color: '#ff8a2a',
+      desc: 'Faucht eine kurze Flammenzunge. Setzt Gegner in Brand.',
+      colors: ['#ffd34a', '#ff8a2a', '#ff4a2a'], sfx: 'shoot_icing', knock: 12, speed: 380,
+      tiers: [
+        { dmg: 1.6, cd: 0.1, range: 150, pierce: 3, burn: 5 },
+        { dmg: 2.5, cd: 0.095, range: 160, pierce: 3, burn: 8 },
+        { dmg: 3.9, cd: 0.09, range: 172, pierce: 4, burn: 13 },
+        { dmg: 6, cd: 0.085, range: 186, pierce: 5, burn: 21 }
+      ]
+    },
+    rocket: {
+      name: 'Wunderkerzen-Rakete', basePrice: 31, color: '#ffb03b',
+      desc: 'Zielsuchende Raketen, die beim Einschlag explodieren.',
+      colors: ['#ffb03b', '#ffe9a8', '#ff4a4a'], sfx: 'shoot_mortar', knock: 200, speed: 430,
+      tiers: [
+        { dmg: 20, cd: 1.35, range: 470, radius: 58, rockets: 1 },
+        { dmg: 30, cd: 1.3, range: 490, radius: 64, rockets: 1 },
+        { dmg: 35, cd: 1.25, range: 510, radius: 70, rockets: 2 },
+        { dmg: 45, cd: 1.2, range: 540, radius: 78, rockets: 3 }
+      ]
+    },
+    laser: {
+      name: 'Zuckerstrahl-Laser', basePrice: 32, color: '#ff5fd8',
+      desc: 'Ein greller Strahl, der jede Reihe von Gaunern durchbohrt.',
+      colors: ['#ff5fd8', '#ffd6f6', '#ffffff'], sfx: 'shoot_tesla', knock: 60,
+      tiers: [
+        { dmg: 16, cd: 1, range: 400, width: 7, critBonus: 0.05 },
+        { dmg: 24, cd: 0.96, range: 420, width: 8, critBonus: 0.07 },
+        { dmg: 36, cd: 0.92, range: 445, width: 10, critBonus: 0.1 },
+        { dmg: 55, cd: 0.88, range: 475, width: 12, critBonus: 0.14 }
+      ]
+    },
+    hammer: {
+      name: 'Teigroller-Stampfer', basePrice: 27, color: '#e8c08a',
+      desc: 'Stampft rund um den Wagen auf den Boden und betäubt alles.',
+      colors: ['#e8c08a', '#ffffff', '#b88a52'], sfx: 'cutter_hit', knock: 420,
+      tiers: [
+        { dmg: 18, cd: 1.6, range: 95, radius: 95, stun: 0.6 },
+        { dmg: 28, cd: 1.52, range: 102, radius: 102, stun: 0.7 },
+        { dmg: 42, cd: 1.44, range: 110, radius: 110, stun: 0.8 },
+        { dmg: 64, cd: 1.36, range: 120, radius: 120, stun: 0.9 }
+      ]
+    },
+    gatling: {
+      name: 'Schoko-Gatling', basePrice: 28, color: '#8a5530',
+      desc: 'Läuft langsam an und wird dann immer schneller.',
+      colors: ['#5c3a24', '#8a5530', '#ffe3ae'], sfx: 'shoot_sprinkler', knock: 35, speed: 820,
+      tiers: [
+        { dmg: 3.2, cd: 0.34, range: 330, spinUp: 2 },
+        { dmg: 4.8, cd: 0.32, range: 345, spinUp: 2.2 },
+        { dmg: 7.2, cd: 0.3, range: 360, spinUp: 2.4 },
+        { dmg: 10.8, cd: 0.28, range: 380, spinUp: 2.6 }
+      ]
+    },
+    coin: {
+      name: 'Münzschleuder', basePrice: 24, color: '#ffcf3a',
+      desc: 'Schiesst mit Geld. Je voller dein Beutel, desto härter.',
+      colors: ['#ffcf3a', '#fff3b0', '#c27a12'], sfx: 'shoot_candy', knock: 90, speed: 900,
+      tiers: [
+        { dmg: 7, cd: 0.75, range: 380, per: 0.04, cap: 12, drop: 0.08 },
+        { dmg: 9, cd: 0.72, range: 395, per: 0.06, cap: 20, drop: 0.11 },
+        { dmg: 14, cd: 0.69, range: 410, per: 0.09, cap: 32, drop: 0.14 },
+        { dmg: 21, cd: 0.66, range: 430, per: 0.13, cap: 50, drop: 0.18 }
+      ]
+    },
+    syringe: {
+      name: 'Sirup-Spritze', basePrice: 25, color: '#7dffb2',
+      desc: 'Schnelle Nadeln. Treffer können dich heilen.',
+      colors: ['#7dffb2', '#ffffff', '#ff4a6a'], sfx: 'shoot_sprinkler', knock: 25, speed: 980,
+      tiers: [
+        { dmg: 5.5, cd: 0.45, range: 360, heal: 0.12 },
+        { dmg: 8.2, cd: 0.43, range: 375, heal: 0.16 },
+        { dmg: 12.3, cd: 0.41, range: 390, heal: 0.2 },
+        { dmg: 18.5, cd: 0.39, range: 410, heal: 0.25 }
+      ]
+    },
+    frost: {
+      name: 'Eiskugel-Werfer', basePrice: 29, color: '#8fe3ff',
+      desc: 'Wirft Eiskugeln, die beim Aufprall fast alles einfrieren.',
+      colors: ['#8fe3ff', '#ffffff', '#3fa8ff'], sfx: 'shoot_mortar', knock: 60,
+      tiers: [
+        { dmg: 15, cd: 1.7, range: 400, radius: 80, slow: 0.7, freeze: 1.6 },
+        { dmg: 23, cd: 1.62, range: 420, radius: 88, slow: 0.75, freeze: 1.8 },
+        { dmg: 35, cd: 1.54, range: 440, radius: 98, slow: 0.8, freeze: 2 },
+        { dmg: 53, cd: 1.46, range: 465, radius: 110, slow: 0.85, freeze: 2.3 }
+      ]
     }
   };
   for (const id in DEFS) DEFS[id].id = id;
+
+  // ---------- weapon classes (set bonuses) ----------
+  const CLS = {
+    sprinkler: ['schnell'], icing: ['element', 'schnell'], mortar: ['explosiv'], tesla: ['element'],
+    cutter: ['nahkampf'], candy: ['praezision'], popcorn: ['nahkampf'], pretzel: ['praezision'],
+    gumball: ['explosiv', 'werkstatt'], flame: ['element', 'nahkampf'], rocket: ['explosiv', 'praezision'],
+    laser: ['praezision', 'element'], hammer: ['nahkampf', 'explosiv'], gatling: ['schnell'],
+    coin: ['werkstatt', 'praezision'], syringe: ['werkstatt', 'schnell'], frost: ['element', 'explosiv']
+  };
+  for (const id in DEFS) DEFS[id].cls = CLS[id] || [];
+  // bonuses do not stack: the highest reached step counts
+  const CLASSES = {
+    schnell: { name: 'Schnellfeuer', color: '#ffe066', steps: {
+      2: { fireRate: 0.08 }, 4: { fireRate: 0.18, range: 0.05 }, 6: { fireRate: 0.32, range: 0.1 } } },
+    praezision: { name: 'Präzision', color: '#4fc3ff', steps: {
+      2: { crit: 0.04 }, 4: { crit: 0.08, critMult: 0.25 }, 6: { crit: 0.14, critMult: 0.5 } } },
+    explosiv: { name: 'Explosiv', color: '#ff7a3b', steps: {
+      2: { explosion: 0.15 }, 4: { explosion: 0.3, weaponDmg: 0.05 }, 6: { explosion: 0.5, weaponDmg: 0.12 } } },
+    element: { name: 'Elementar', color: '#c77dff', steps: {
+      2: { weaponDmg: 0.03 }, 4: { weaponDmg: 0.06 }, 6: { weaponDmg: 0.1 } },
+      ignite: { 2: 0.05, 4: 0.1, 6: 0.18 } },
+    nahkampf: { name: 'Nahkampf', color: '#ff4f6a', steps: {
+      2: { armor: 2, ramDmg: 0.15 }, 4: { armor: 4, maxHp: 15, ramDmg: 0.3 }, 6: { armor: 6, maxHp: 30, ramDmg: 0.5 } } },
+    werkstatt: { name: 'Werkstatt', color: '#5fdc5f', steps: {
+      2: { greed: 0.08, regen: 0.4 }, 4: { greed: 0.18, regen: 1, luck: 10 }, 6: { greed: 0.3, regen: 1.8, luck: 20 } } }
+  };
+  const STEPS = [2, 4, 6];
+
+  function classCounts(run) {
+    const out = {};
+    for (const k in CLASSES) out[k] = 0;
+    const list = run && run.player && run.player.weapons;
+    if (!list) return out;
+    for (const w of list) for (const k of (CLS[w.id] || [])) out[k]++;
+    const bonus = DD.Items && DD.Items.count ? DD.Items.count(run, 'klassentreffen') : 0;
+    if (bonus) for (const k in out) if (out[k] > 0) out[k] += bonus;
+    return out;
+  }
+  const stepFor = (n) => { let s = 0; for (const t of STEPS) if (n >= t) s = t; return s; };
+  function setMods(run) {
+    const counts = classCounts(run), out = [];
+    for (const k in counts) { const s = stepFor(counts[k]); if (s) out.push(CLASSES[k].steps[s]); }
+    return out;
+  }
+  function igniteChance(run) {
+    const counts = classCounts(run);
+    const s = stepFor(counts.element);
+    return s ? CLASSES.element.ignite[s] : 0;
+  }
+  function setInfo(run) {
+    const counts = classCounts(run), out = [];
+    for (const k in CLASSES) {
+      const c = CLASSES[k];
+      out.push({ id: k, name: c.name, color: c.color, count: counts[k], step: stepFor(counts[k]),
+        steps: STEPS.map((s) => ({ need: s, mods: c.steps[s], ignite: c.ignite ? c.ignite[s] : 0 })) });
+    }
+    return out;
+  }
+  const className = (k) => (CLASSES[k] ? CLASSES[k].name : k);
 
   const MINE_ARM = 0.55;
   const MINE_LIFE = 14;
@@ -9703,6 +9993,7 @@
   let curRun = null;
   let time = 0;
   let healBudget = LIFESTEAL_PER_SEC;
+  let medBudget = 3;
   let cutterState = new WeakMap(); // weapon object -> {spin, radius, phase, hits}
   const candidates = [];
 
@@ -9710,6 +10001,7 @@
     curRun = DD.run;
     time = 0;
     healBudget = LIFESTEAL_PER_SEC;
+    medBudget = 3;
     cutterState = new WeakMap();
     const run = DD.run;
     if (run) {
@@ -9771,6 +10063,7 @@
     const crit = !o.noCrit && Math.random() < st.crit + (o.critBonus || 0);
     let amount = base;
     if (!o.raw) amount *= st.weaponDmg * (Items && Items.damageMult ? Items.damageMult(run) : 1);
+    if (Items && Items.targetMult) amount *= Items.targetMult(run, e);
     if (crit) amount *= st.critMult;
     let slow = o.slow || 0, slowTime = o.slowTime || 0;
     if (!o.noCrit && Items && Items.weaponSlow) {
@@ -9778,8 +10071,15 @@
       if (s > 0) { slow = Math.min(0.75, Math.max(slow, s) + (slow > 0 ? s * 0.4 : 0)); slowTime = Math.max(slowTime, 1); }
     }
     const info = { source: o.source || 'weapon', crit: crit, kx: o.kx || 0, ky: o.ky || 0 };
+    if (o.tag) { info.tag = o.tag; info.drop = o.drop || 0; }
     if (slow > 0) { info.slow = slow; info.slowTime = slowTime; }
     const dealt = DD.Enemies.damage(e, amount, info) || 0;
+    if (dealt > 0 && !o.noCrit) {
+      if (o.burn) ignite(e, o.burn);
+      const ig = igniteChance(run) + (Items && Items.igniteChance ? Items.igniteChance(run) : 0);
+      if (ig > 0 && Math.random() < ig) ignite(e, 4 + 1.2 * (run.wave || 1));
+      if (Items && Items.onHit) Items.onHit(e, dealt, crit);
+    }
     if (dealt > 0) {
       if (st.lifesteal > 0 && healBudget >= 1 && Math.random() < st.lifesteal * (o.lsScale === undefined ? 1 : o.lsScale)) {
         healBudget -= 1;
@@ -9791,6 +10091,33 @@
       } else if (!o.quiet) sfx('hit', 0.35);
     }
     return dealt;
+  }
+
+  /* Burning: damage over time, refreshed by new flames. dps is per second before weapon damage. */
+  function ignite(e, dps, dur) {
+    const run = DD.run;
+    if (!run || !alive(e)) return;
+    const Items = DD.Items;
+    const m = run.stats.weaponDmg * (Items && Items.burnMult ? Items.burnMult(run) : 1);
+    e.burnDps = Math.max(e.burnDps || 0, dps * m);
+    e.burnT = Math.max(e.burnT || 0, dur || 2.2);
+  }
+  function updateBurns(run, dt) {
+    const list = run.enemies;
+    for (let i = 0, len = list.length; i < len; i++) {
+      const e = list[i];
+      if (!(e.burnT > 0)) continue;
+      if (!alive(e)) { e.burnT = 0; continue; }
+      e.burnT -= dt;
+      e.burnTick = (e.burnTick || 0) - dt;
+      if (e.burnTick <= 0) {
+        e.burnTick += 0.35;
+        DD.FX.burst(e.x + DD.rand(-6, 6), e.y - e.r * 0.4, { colors: ['#ffd34a', '#ff8a2a', '#ff4a2a'], count: 3, speed: 50,
+          life: 0.4, size: 4, gravity: -120 });
+        hit(e, e.burnDps * 0.35, { source: 'blast', raw: true, noCrit: true, quiet: true, lsScale: 0 });
+      }
+      if (e.burnT <= 0) e.burnDps = 0;
+    }
   }
 
   /* Area damage. radius is the final radius (callers apply the explosion stat).
@@ -9818,7 +10145,8 @@
       const k = (o.knock || 0) * f;
       hit(e, dmg * f, {
         source: 'blast', kx: d > 0.01 ? (dx / d) * k : 0, ky: d > 0.01 ? (dy / d) * k : 0,
-        noCrit: o.noCrit, raw: o.raw, lsScale: o.lsScale === undefined ? 0.5 : o.lsScale, quiet: true
+        noCrit: o.noCrit, raw: o.raw, lsScale: o.lsScale === undefined ? 0.5 : o.lsScale, quiet: true,
+        slow: o.slow, slowTime: o.slowTime
       });
       n++;
     }
@@ -9833,6 +10161,11 @@
       mode: 'bullet', kind: 'sprinkle', x: 0, y: 0, angle: 0, speed: 600, drag: 0, life: 0.6, t: 0, r: 5, grow: 0,
       tier: 1, z: 0, dmg: 1, pierce: 0, falloff: 1, knock: 50, spin: 0
     }, o);
+    // weapon shots (not item effects) get the part bonuses for pierce and bouncing
+    if (!s.noCrit && DD.Items && DD.Items.extraPierce) {
+      s.pierce += DD.Items.extraPierce(run);
+      s.bounce = (s.bounce || 0) + DD.Items.bounce(run);
+    }
     s.vx = Math.cos(s.angle) * s.speed;
     s.vy = Math.sin(s.angle) * s.speed;
     s.hit = new Set();
@@ -9977,6 +10310,96 @@
       }
       muzzle(mx, my, def.colors, 3, 'dot');
       sfx(def.sfx, 0.5);
+    },
+    flame(run, w, T, def, mx, my, e, range) {
+      const a = aimAt(mx, my, e, def.speed);
+      w.aim = a;
+      const x = mx + Math.cos(a) * 16, y = my + Math.sin(a) * 16;
+      const speed = def.speed * DD.rand(0.85, 1.1);
+      spawnBullet({ kind: 'flame', x: x, y: y, angle: a + DD.rand(-0.16, 0.16), speed: speed, drag: 1.2,
+        life: (range * 1.05) / speed, life0: (range * 1.05) / speed, r: 7, grow: 34, tier: w.tier, dmg: T.dmg,
+        pierce: T.pierce, falloff: 0.9, knock: def.knock, burn: T.burn });
+      if (Math.random() < 0.3) sfx(def.sfx, 0.18, DD.rand(0.5, 0.6));
+    },
+    rocket(run, w, T, def, mx, my, e, range) {
+      const a = Math.atan2(e.y - my, e.x - mx);
+      w.aim = a;
+      for (let k = 0; k < T.rockets; k++) {
+        const off = T.rockets > 1 ? DD.lerp(-0.5, 0.5, k / (T.rockets - 1)) : 0;
+        spawnBullet({ kind: 'rocket', x: mx + Math.cos(a) * 14, y: my + Math.sin(a) * 14, angle: a + off + DD.rand(-0.08, 0.08),
+          speed: def.speed, life: (range * 1.6) / def.speed, r: 6, tier: w.tier, dmg: T.dmg, pierce: 0, knock: def.knock,
+          homing: 5.5, target: e, boom: T.radius * run.stats.explosion });
+      }
+      DD.FX.burst(mx, my, { colors: ['#d8cfc0', '#ffb03b'], count: 5, speed: 60, life: 0.35, size: 5, shape: 'smoke' });
+      sfx(def.sfx, 0.45, 1.4);
+    },
+    laser(run, w, T, def, mx, my, e, range) {
+      const a = Math.atan2(e.y - my, e.x - mx);
+      w.aim = a;
+      const x = mx + Math.cos(a) * 18, y = my + Math.sin(a) * 18;
+      const x2 = x + Math.cos(a) * range, y2 = y + Math.sin(a) * range;
+      const probe = { r: T.width * 0.5, hit: new Set() };
+      const found = sweep(run, probe, x, y, x2, y2).slice();
+      for (let i = 0; i < found.length; i++) {
+        hit(found[i].e, T.dmg, { kx: Math.cos(a) * def.knock, ky: Math.sin(a) * def.knock, critBonus: T.critBonus, quiet: i > 0 });
+        DD.FX.burst(found[i].e.x, found[i].e.y, { colors: def.colors, count: 3, speed: 120, life: 0.2, size: 3, shape: 'spark' });
+      }
+      if (run.shots.length < MAX_SHOTS) {
+        run.shots.push({ mode: 'beam', kind: 'beam', x: x, y: y, x2: x2, y2: y2, t: 0, life: 0.18, life0: 0.18,
+          width: T.width, tier: w.tier, angle: a });
+      }
+      DD.FX.shake(1);
+      sfx(def.sfx, 0.5, 1.5);
+    },
+    hammer(run, w, T, def) {
+      const p = run.player;
+      const r = T.radius * run.stats.explosion;
+      explode(p.x, p.y, r, T.dmg, { knock: def.knock, color: '#e8c08a', shake: 4, slow: 0.85, slowTime: T.stun, lsScale: 1 });
+      DD.FX.ring(p.x, p.y, r, '#fff3d6', 0.35);
+      sfx(def.sfx, 0.7, 0.6);
+    },
+    gatling(run, w, T, def, mx, my, e, range) {
+      const a = aimAt(mx, my, e, def.speed);
+      w.aim = a;
+      const x = mx + Math.cos(a) * 18, y = my + Math.sin(a) * 18;
+      const spread = 0.04 + 0.1 * (w.spin || 0);
+      spawnBullet({ kind: 'choc', x: x, y: y, angle: a + DD.rand(-spread, spread), speed: def.speed,
+        life: (range * 1.15) / def.speed, r: 4, tier: w.tier, dmg: T.dmg, pierce: 0, falloff: 0.7, knock: def.knock });
+      if (Math.random() < 0.5) muzzle(x, y, def.colors, 2);
+      sfx(def.sfx, 0.25, 0.75 + 0.4 * (w.spin || 0));
+    },
+    coin(run, w, T, def, mx, my, e, range) {
+      const a = aimAt(mx, my, e, def.speed);
+      w.aim = a;
+      const x = mx + Math.cos(a) * 16, y = my + Math.sin(a) * 16;
+      const bonus = Math.min(T.cap, (run.sprinkles || 0) * T.per);
+      spawnBullet({ kind: 'coin', x: x, y: y, angle: a, speed: def.speed, life: (range * 1.15) / def.speed, r: 6,
+        tier: w.tier, dmg: T.dmg + bonus, pierce: 0, knock: def.knock, spin: 14, tag: 'coin', drop: T.drop });
+      muzzle(x, y, def.colors, 3, 'star');
+      sfx(def.sfx, 0.4, 1.6);
+    },
+    syringe(run, w, T, def, mx, my, e, range) {
+      const a = aimAt(mx, my, e, def.speed);
+      w.aim = a;
+      const x = mx + Math.cos(a) * 18, y = my + Math.sin(a) * 18;
+      spawnBullet({ kind: 'needle', x: x, y: y, angle: a, speed: def.speed, life: (range * 1.15) / def.speed, r: 4,
+        tier: w.tier, dmg: T.dmg, pierce: 0, knock: def.knock, heal: T.heal });
+      sfx(def.sfx, 0.3, 1.4);
+    },
+    frost(run, w, T, def, mx, my, e) {
+      const A = DD.ARENA;
+      const dur = 0.5 + DD.dist(mx, my, e.x, e.y) / 1200;
+      const tx = DD.clamp(e.x + (e.vx || 0) * dur * 0.7, 0, A.w);
+      const ty = DD.clamp(e.y + (e.vy || 0) * dur * 0.7, 0, A.h);
+      const a = Math.atan2(ty - my, tx - mx);
+      w.aim = a;
+      if (run.shots.length < MAX_SHOTS) {
+        run.shots.push({ mode: 'lob', kind: 'frost', x: mx, y: my, sx: mx, sy: my, tx: tx, ty: ty, p: 0, dur: dur,
+          height: 60 + DD.dist(mx, my, tx, ty) * 0.2, z: 0, angle: a, t: 0, r: 8 + w.tier, tier: w.tier,
+          dmg: T.dmg, radius: T.radius * run.stats.explosion, knock: def.knock, slow: T.slow, slowTime: T.freeze });
+      }
+      DD.FX.burst(mx, my, { colors: ['#ffffff', '#bff0ff'], count: 5, speed: 70, life: 0.3, size: 4, shape: 'dot' });
+      sfx(def.sfx, 0.5, 1.3);
     }
   };
 
@@ -10025,6 +10448,7 @@
     if (run !== curRun) reset();
     time += dt;
     healBudget = Math.min(LIFESTEAL_PER_SEC, healBudget + LIFESTEAL_PER_SEC * dt);
+    medBudget = Math.min(3, medBudget + 3 * dt);
     const p = run.player, st = run.stats;
     const Items = DD.Items;
     const rate = st.fireRate * (Items && Items.fireRateMult ? Items.fireRateMult(run) : 1);
@@ -10061,8 +10485,10 @@
         continue;
       }
 
-      const range = T.range * st.range;
-      const e = acquire(m.x, m.y, range);
+      // the stamper only reacts to enemies around the car; everything else uses its range stat
+      const range = w.id === 'hammer' ? T.radius * st.explosion * 0.9 : T.range * st.range;
+      const e = acquire(w.id === 'hammer' ? p.x : m.x, w.id === 'hammer' ? p.y : m.y, range);
+      if (w.id === 'gatling') w.spin = DD.clamp((w.spin || 0) + (e ? dt / 1.6 : -dt / 0.8), 0, 1);
       if (!e) {
         w.cd = Math.max(0, w.cd);
         w.aim += DD.angleDiff(w.aim, p.angle) * Math.min(1, dt * 4);
@@ -10071,7 +10497,11 @@
       if (w.cd <= 0) {
         FIRE[w.id](run, w, T, def, m.x, m.y, e, range);
         w.recoil = 1;
-        w.cd = T.cd / rate + Math.max(w.cd, -dt);
+        const echo = Items && Items.echoChance ? Items.echoChance(run) : 0;
+        if (!w.echoed && echo > 0 && Math.random() < echo) { w.echoed = true; w.cd = 0.08; continue; }
+        w.echoed = false;
+        const spinRate = w.id === 'gatling' ? 1 + (T.spinUp - 1) * (w.spin || 0) : 1;
+        w.cd = T.cd / (rate * spinRate) + Math.max(w.cd, -dt);
       } else {
         const a = Math.atan2(e.y - m.y, e.x - m.x);
         w.aim += DD.angleDiff(w.aim, a) * Math.min(1, dt * 14);
@@ -10080,6 +10510,7 @@
 
     updateShots(run, dt);
     updateMines(run, dt);
+    updateBurns(run, dt);
     if (Items && Items.update) Items.update(dt);
   }
 
@@ -10103,6 +10534,19 @@
 
   function updateBullet(run, s, dt) {
     const x0 = s.x, y0 = s.y;
+    if (s.homing) {
+      if (!alive(s.target)) s.target = acquire(s.x, s.y, 520);
+      if (s.target) {
+        const cur = Math.atan2(s.vy, s.vx);
+        const want = Math.atan2(s.target.y - s.y, s.target.x - s.x);
+        const na = cur + DD.clamp(DD.angleDiff(cur, want), -s.homing * dt, s.homing * dt);
+        const v = Math.min(900, Math.hypot(s.vx, s.vy) + 500 * dt);
+        s.vx = Math.cos(na) * v; s.vy = Math.sin(na) * v;
+      }
+      s.angle = Math.atan2(s.vy, s.vx);
+      s.smoke = (s.smoke || 0) - dt;
+      if (s.smoke <= 0) { s.smoke = 0.04; DD.FX.burst(s.x, s.y, { colors: ['#d8cfc0', '#ffb03b'], count: 1, speed: 20, life: 0.35, size: 4, shape: 'smoke' }); }
+    }
     if (s.drag) { const k = Math.exp(-s.drag * dt); s.vx *= k; s.vy *= k; }
     s.x += s.vx * dt;
     s.y += s.vy * dt;
@@ -10117,24 +10561,47 @@
         const e = list[i].e;
         if (!alive(e)) continue;
         s.hit.add(e);
-        hit(e, s.dmg, { kx: (s.vx / v) * s.knock, ky: (s.vy / v) * s.knock, slow: s.slow, slowTime: s.slowTime,
-          critBonus: s.critBonus, noCrit: s.noCrit, raw: s.raw, quiet: s.kind === 'icing' });
-        if (s.kind !== 'icing' || Math.random() < 0.3) {
+        if (s.boom) { // rockets: blow up on the first contact
+          explode(s.x, s.y, s.boom, s.dmg, { knock: s.knock, color: '#ffb03b', shake: 2, noCrit: s.noCrit, raw: s.raw });
+          return false;
+        }
+        const quiet = s.kind === 'icing' || s.kind === 'flame';
+        const dealt = hit(e, s.dmg, { kx: (s.vx / v) * s.knock, ky: (s.vy / v) * s.knock, slow: s.slow, slowTime: s.slowTime,
+          critBonus: s.critBonus, noCrit: s.noCrit, raw: s.raw, quiet: quiet, burn: s.burn, tag: s.tag, drop: s.drop });
+        if (s.heal && dealt > 0 && medBudget >= 1 && Math.random() < s.heal) {
+          medBudget -= 1;
+          DD.Game.healPlayer(1);
+          DD.FX.burst(run.player.x, run.player.y, { colors: ['#7dffb2', '#ffffff'], count: 3, speed: 60, life: 0.3, size: 3, shape: 'dot' });
+        }
+        if (!quiet || Math.random() < 0.3) {
           DD.FX.burst(e.x, e.y, { colors: (SHOT_COLORS[s.kind] || SHOT_COLORS.sprinkle), count: 3, speed: 110,
-            life: 0.22, size: 3, shape: s.kind === 'icing' ? 'dot' : 'sprinkle' });
+            life: 0.22, size: 3, shape: quiet ? 'dot' : 'sprinkle' });
         }
         if (s.pierce <= 0) {
           if (s.kind === 'icing') DD.FX.splat(e.x, e.y, '#dff8ff', 7);
+          if (s.bounce > 0) { // bounce on to the nearest enemy that was not hit yet
+            const next = DD.Enemies.nearest(e.x, e.y, 260, s.hit);
+            if (alive(next) && !s.hit.has(next)) {
+              s.bounce -= 1;
+              const a = Math.atan2(next.y - e.y, next.x - e.x), sp = Math.max(400, v);
+              s.x = e.x; s.y = e.y; s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; s.angle = a;
+              s.life = Math.max(s.life, 0.5); s.dmg *= 0.8;
+              return true;
+            }
+          }
           return false;
         }
         s.pierce -= 1;
         s.dmg *= s.falloff;
       }
     }
-    return s.life > 0 && !outside(s.x, s.y, 30);
+    const keep = s.life > 0 && !outside(s.x, s.y, 30);
+    if (!keep && s.boom) explode(s.x, s.y, s.boom, s.dmg, { knock: s.knock, color: '#ffb03b', shake: 2, noCrit: s.noCrit, raw: s.raw });
+    return keep;
   }
   const SHOT_COLORS = {
-    sprinkle: DEFS.sprinkler.colors, icing: DEFS.icing.colors, candy: DEFS.candy.colors, popcorn: DEFS.popcorn.colors
+    sprinkle: DEFS.sprinkler.colors, icing: DEFS.icing.colors, candy: DEFS.candy.colors, popcorn: DEFS.popcorn.colors,
+    flame: DEFS.flame.colors, choc: DEFS.gatling.colors, coin: DEFS.coin.colors, needle: DEFS.syringe.colors
   };
 
   function updateLob(run, s, dt) {
@@ -10145,7 +10612,11 @@
     s.angle += dt * 7;
     if (s.p < 1) return true;
     s.z = 0;
-    explode(s.tx, s.ty, s.radius, s.dmg, { knock: s.knock, color: DEFS.mortar.color, shake: 3 + s.tier });
+    if (s.kind === 'frost') {
+      explode(s.tx, s.ty, s.radius, s.dmg, { knock: s.knock, color: DEFS.frost.color, shake: 2 + s.tier,
+        slow: s.slow, slowTime: s.slowTime });
+      DD.FX.burst(s.tx, s.ty, { colors: DEFS.frost.colors, count: 14, speed: 200, life: 0.5, size: 4, shape: 'star' });
+    } else explode(s.tx, s.ty, s.radius, s.dmg, { knock: s.knock, color: DEFS.mortar.color, shake: 3 + s.tier });
     return false;
   }
 
@@ -10196,6 +10667,7 @@
       let keep;
       if (s.mode === 'lob') keep = updateLob(run, s, dt);
       else if (s.mode === 'boom') keep = updateBoomerang(run, s, dt);
+      else if (s.mode === 'beam') keep = (s.life -= dt) > 0;
       else keep = updateBullet(run, s, dt);
       if (keep) shots[w++] = s;
     }
@@ -10237,10 +10709,11 @@
       if (s.mode !== 'lob') continue;
       // landing marker: outer blast radius plus a disc that fills up until impact
       const pulse = 0.5 + 0.5 * Math.sin(s.t * 18);
+      const rgb = s.kind === 'frost' ? '120,210,255' : '255,59,92';
       ctx.save();
-      ctx.fillStyle = 'rgba(255,59,92,0.10)';
+      ctx.fillStyle = 'rgba(' + rgb + ',0.10)';
       ctx.beginPath(); ctx.arc(s.tx, s.ty, s.radius, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255,59,92,0.18)';
+      ctx.fillStyle = 'rgba(' + rgb + ',0.18)';
       ctx.beginPath(); ctx.arc(s.tx, s.ty, Math.max(1, s.radius * s.p), 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,235,240,' + (0.35 + pulse * 0.35) + ')';
       ctx.lineWidth = 2;
@@ -10278,6 +10751,7 @@
         DD.Art.blade(ctx, p.x + Math.cos(a) * cs.radius, p.y + Math.sin(a) * cs.radius, cs.spin * 3 + k, w.tier);
       }
     }
+    if (DD.Items && DD.Items.drawOver) DD.Items.drawOver(ctx);
   }
 
   function drawShots(ctx) {
@@ -10333,10 +10807,48 @@
       case 'gumball':
         return ['Explosionsschaden: ' + dmg, 'Minen pro Sekunde: ' + perSec, 'Explosionsradius: ' + radius,
           'Höchstens ' + T.cap + ' Minen'];
+      case 'flame':
+        return ['Schaden: ' + dmg + ' pro Flamme', 'Setzt in Brand: ' + fmt(T.burn * st.weaponDmg) + ' pro Sekunde',
+          'Durchschlag: ' + T.pierce, 'Reichweite: ' + reach];
+      case 'rocket':
+        return ['Explosionsschaden: ' + dmg + (T.rockets > 1 ? ' × ' + T.rockets + ' Raketen' : ''),
+          'Salven pro Sekunde: ' + perSec, 'Explosionsradius: ' + radius, 'Sucht sich selbst ein Ziel'];
+      case 'laser':
+        return ['Schaden: ' + dmg, 'Strahlen pro Sekunde: ' + perSec, 'Durchbohrt alle Gegner in der Linie',
+          '+' + pct(T.critBonus) + ' Krit-Chance', 'Reichweite: ' + reach];
+      case 'hammer':
+        return ['Schaden: ' + dmg + ' rundum', 'Stampfer pro Sekunde: ' + perSec, 'Betäubt ' + fmt(T.stun) + ' s',
+          'Radius: ' + radius];
+      case 'gatling':
+        return ['Schaden: ' + dmg, 'Schüsse pro Sekunde: ' + perSec + ' bis ' + fmt((st.fireRate / T.cd) * T.spinUp),
+          'Dreht beim Schiessen hoch', 'Reichweite: ' + reach];
+      case 'coin':
+        return ['Schaden: ' + dmg + ' + ' + Math.round(T.per * 100) + '% deiner Streusel (bis +' + T.cap + ')',
+          'Schüsse pro Sekunde: ' + perSec, pct(T.drop) + ' Chance: Opfer lässt Streusel fallen', 'Reichweite: ' + reach];
+      case 'syringe':
+        return ['Schaden: ' + dmg, 'Schüsse pro Sekunde: ' + perSec, pct(T.heal) + ' Chance: +1 Leben pro Treffer',
+          'Reichweite: ' + reach];
+      case 'frost':
+        return ['Explosionsschaden: ' + dmg, 'Würfe pro Sekunde: ' + perSec, 'Friert ' + fmt(T.freeze) + ' s fast ein',
+          'Radius: ' + radius, 'Reichweite: ' + reach];
       default:
         return [];
     }
   }
+  function describeFull(id, tier) {
+    const out = describe(id, tier);
+    const def = DEFS[id];
+    if (def && def.cls && def.cls.length) out.push('Klasse: ' + def.cls.map(className).join(', '));
+    return out;
+  }
+
+  // money gun: kills may drop a bonus sprinkle
+  DD.on('kill', (d) => {
+    const info = d && d.info;
+    if (!info || info.tag !== 'coin' || !d.enemy || !(Math.random() < info.drop)) return;
+    DD.Game.spawnPickup(d.enemy.x, d.enemy.y, 'sprinkle', 1);
+    DD.FX.burst(d.enemy.x, d.enemy.y, { colors: DEFS.coin.colors, count: 5, speed: 90, life: 0.35, size: 4, shape: 'star' });
+  });
 
   DD.on('runStart', () => reset());
   DD.on('waveStart', () => reset());
@@ -10360,7 +10872,15 @@
     drawShots: drawShots,
     mountPos: mountPos,
     reset: reset,
-    describe: describe,
+    describe: describeFull,
+    describeStats: describe,
+    CLASSES: CLASSES,
+    classCounts: classCounts,
+    setMods: setMods,
+    setInfo: setInfo,
+    className: className,
+    ignite: ignite,
+    acquire: acquire,
     // shared with item effects
     hit: hit,
     explode: explode,
@@ -10474,16 +10994,85 @@
   item('goldlenkrad', 'Vergoldetes Lenkrad', 'wing', 4, 58,
     { speed: 0.15, grip: 0.28, boost: 0.25, weaponDmg: -0.1 }, { max: 1 });
 
+  // ---------- V5: parts with their own abilities ----------
+  // common
+  item('kuehlbox', 'Picknick-Kühlbox', 'heart', 1, 15, { maxHp: 10, regen: 0.3, speed: -0.04 });
+  item('gummibaer', 'Gummibär-Polster', 'shield', 1, 16, { armor: 1, maxHp: 6, dodge: -0.02 });
+  item('zitronenkern', 'Saurer Zitronenkern', 'star', 1, 17, { crit: 0.04, critMult: 0.1, regen: -0.2 });
+  item('glueckskeks', 'Glückskeks', 'clover', 1, 15, { luck: 10, greed: 0.05, weaponDmg: -0.02 });
+  item('ersatzrad', 'Ersatzrad vom Schrottplatz', 'tire', 1, 15, { speed: 0.05, grip: 0.05, armor: -1 });
+  item('zunder', 'Zunderschwamm', 'fire', 1, 18, { trailBurn: 1 },
+    { max: 4, desc: '5% Chance: Waffentreffer setzen Gegner in Brand.' });
+  item('rabattmarke', 'Rabattmarken-Heft', 'coin', 1, 16, { luck: 2 },
+    { max: 4, desc: 'Alles in der Werkstatt kostet 6% weniger.' });
+  item('schleifstein', 'Zucker-Schleifstein', 'wrench', 1, 18, { weaponDmg: 0.05, critMult: 0.05, speed: -0.02 });
+
+  // uncommon
+  item('spitzstreusel', 'Spitze Streusel', 'target', 2, 30, { weaponDmg: -0.03 },
+    { max: 2, desc: 'Alle Geschosse durchschlagen 1 weiteren Gegner.' });
+  item('gummistreusel', 'Gummi-Streusel', 'spring', 2, 30, { range: -0.05 },
+    { max: 2, desc: 'Geschosse prallen 1× zum nächsten Gegner ab.' });
+  item('doppelabzug', 'Doppelpack-Abzug', 'clock', 2, 32, { weaponDmg: -0.03 },
+    { max: 3, desc: '12% Chance, dass eine Waffe sofort ein zweites Mal feuert.' });
+  item('wutcroissant', 'Wut-Croissant', 'fire', 2, 28, { maxHp: 5 },
+    { max: 2, desc: 'Unter 50% Leben: +30% Waffenschaden und +15% Feuerrate.' });
+  item('zuckerrausch', 'Zuckerrausch', 'battery', 2, 30, { fireRate: 0.03 },
+    { max: 2, desc: 'Jeder besiegte Gegner gibt 4 s lang +2% Feuerrate (bis +30%).' });
+  item('stachelkruste', 'Stachel-Kruste', 'shield', 2, 28, { armor: 1 },
+    { max: 3, desc: 'Wirst du getroffen, nehmen Gegner in der Nähe Schaden.' });
+  item('satelliten', 'Zuckerwürfel-Satelliten', 'sugar', 2, 32, { range: 0.03 },
+    { max: 3, desc: 'Zuckerwürfel kreisen um deinen Wagen und treffen Gegner.' });
+  item('feuerwerk', 'Feuerwerks-Kiste', 'turbo', 2, 31, { explosion: 0.05 },
+    { max: 2, desc: 'Jeder Ring feuert 3 zielsuchende Raketen ab.' });
+  item('bleifuss', 'Bleifuss-Praline', 'engine', 2, 29, { speed: 0.08 },
+    { max: 2, desc: '+0.5% Waffenschaden pro 1% Tempo über 100%.' });
+  item('eistee', 'Eistee-Kühler', 'snow', 2, 29, { weaponDmg: -0.02 },
+    { max: 3, desc: 'Verlangsamte Gegner nehmen +20% Schaden.' });
+  item('brandbeschleuniger', 'Brandbeschleuniger', 'fire', 2, 30, { trailBurn: 2 },
+    { max: 2, desc: 'Brand ist 40% stärker. Brennende Gegner nehmen +15% Schaden.' });
+
+  // rare
+  item('geschuetz', 'Bäckerei-Geschütz', 'target', 3, 42, { weaponDmg: 0.03 },
+    { max: 3, desc: 'In jeder Welle steht ein Geschütz neben dir, das Streusel feuert.' });
+  item('henker', 'Teigschaber des Henkers', 'skull', 3, 44, { crit: 0.02 },
+    { max: 2, desc: 'Normale Gegner unter 12% Leben werden sofort erledigt.' });
+  item('zusatzhalterung', 'Zusatz-Halterung', 'wrench', 3, 46, { weaponDmg: -0.05 },
+    { max: 2, need: (run) => run.player && run.player.slots < 6, desc: '+1 Waffenplatz (höchstens 6).' });
+  item('glastorte', 'Zerbrechliche Hochzeitstorte', 'heart', 3, 44, { weaponDmg: 0.35, critMult: 0.2, maxHp: -25, armor: -2 });
+  item('bankraub', 'Beute vom Bankraub', 'coin', 3, 40, { greed: 0.05 },
+    { max: 2, desc: '+1% Waffenschaden pro 25 Streusel im Beutel (bis +40%).' });
+  item('blutorange', 'Blutorangen-Biss', 'skull', 3, 42, { lifesteal: 0.03 },
+    { max: 2, desc: 'Kritische Treffer heilen 1 Leben.' });
+  item('frostkern', 'Frostkern', 'snow', 3, 42, { range: 0.04 },
+    { max: 3, desc: '8% Chance: Waffentreffer frieren Gegner 1.5 s fast ein.' });
+  item('waffensammler', 'Sammelalbum des Waffennarren', 'star', 3, 40, { range: 0.05 },
+    { max: 1, desc: '+5% Waffenschaden für jede verschiedene Waffe am Wagen.' });
+  item('spezialist', 'Meisterbrief', 'crown', 3, 42, { fireRate: 0.04 },
+    { max: 1, desc: 'Nur eine Waffensorte am Wagen: +35% Waffenschaden.' });
+  item('klassentreffen', 'Klassentreffen', 'ring', 3, 45, {},
+    { max: 1, desc: 'Jede Waffenklasse, die du hast, zählt 1 Waffe mehr.' });
+
+  // legendary
+  item('phoenix', 'Phönix-Gugelhopf', 'fire', 4, 66, { maxHp: 10 },
+    { max: 1, desc: 'Einmal pro Lauf: Statt zu verlieren, stehst du mit 50% Leben wieder auf.' });
+  item('hagelsturm', 'Streusel-Hagelsturm', 'star', 4, 62, { weaponDmg: 0.05 },
+    { max: 1, desc: 'Alle 3 s schlagen 8 Streusel-Kometen bei Gegnern ein.' });
+  item('schwarzwaelder', 'Schwarzwälder Loch', 'donut', 4, 62, { loopDmg: 0.2 },
+    { max: 1, desc: 'Ringe ziehen nahe Gegner in ihre Mitte.' });
+  item('zwillingslauf', 'Zwillingslauf', 'bolt', 4, 64, { weaponDmg: -0.25 },
+    { max: 1, desc: 'Jede Waffe feuert immer doppelt.' });
+
   const INDEX = {};
   LIST.forEach((it) => { INDEX[it.id] = it; });
   const byId = (id) => INDEX[id] || null;
   const count = (run, id) => (run && run.items && run.items[id]) || 0;
-  const maxed = (run, it) => !!it.max && count(run, it.id) >= it.max;
+  const maxed = (run, it) => (!!it.max && count(run, it.id) >= it.max) || (it.need && !it.need(run));
 
   function give(run, id) {
     const it = byId(id);
     if (!run || !it || maxed(run, it)) return false;
     run.items[id] = count(run, id) + 1;
+    if (id === 'zusatzhalterung' && run.player) run.player.slots = Math.min(6, run.player.slots + 1);
     DD.recomputeStats(run);
     return true;
   }
@@ -10540,7 +11129,8 @@
   let fx = freshState();
   function freshState() {
     return { run: DD.run, queue: [], zones: [], overdrive: 0, shockCd: 0, arcCd: 0, puffCd: 0, novaCd: 0,
-      hurtFlag: false, rescued: false, tips: 0, t: 0 };
+      hurtFlag: false, rescued: false, tips: 0, t: 0,
+      rush: [], satA: 0, satHits: new WeakMap(), turrets: null, hailCd: 2, critHeal: 3, thornCd: 0 };
   }
   function reset() { fx = freshState(); }
   function sync() { if (fx.run !== DD.run) reset(); return DD.run; }
@@ -10559,16 +11149,83 @@
     if (n >= 8 && count(run, 'baeckerdutzend')) m *= 1.6;
     return m;
   }
-  const fireRateMult = (run) => (fx.run === run && fx.overdrive > 0 ? 1 + 0.3 * count(run, 'ofenturbo') : 1);
-  const damageMult = (run) => (run.player && run.player.drifting ? 1 + 0.25 * count(run, 'driftorden') : 1);
+  const lowHp = (run) => run.player && run.stats && run.player.hp < run.stats.maxHp * 0.5;
+  function fireRateMult(run) {
+    let m = fx.run === run && fx.overdrive > 0 ? 1 + 0.3 * count(run, 'ofenturbo') : 1;
+    if (count(run, 'wutcroissant') && lowHp(run)) m *= 1 + 0.15 * count(run, 'wutcroissant');
+    if (fx.run === run && fx.rush.length) m *= 1 + Math.min(0.3, 0.02 * fx.rush.length * count(run, 'zuckerrausch'));
+    return m;
+  }
+  function damageMult(run) {
+    let m = run.player && run.player.drifting ? 1 + 0.25 * count(run, 'driftorden') : 1;
+    const wut = count(run, 'wutcroissant');
+    if (wut && lowHp(run)) m *= 1 + 0.3 * wut;
+    const lead = count(run, 'bleifuss');
+    if (lead && run.stats.speed > 1) m *= 1 + 0.5 * (run.stats.speed - 1) * lead;
+    const bank = count(run, 'bankraub');
+    if (bank) m *= 1 + Math.min(0.4, 0.01 * Math.floor((run.sprinkles || 0) / 25)) * bank;
+    const ws = run.player && run.player.weapons;
+    if (ws && ws.length) {
+      if (count(run, 'waffensammler')) m *= 1 + 0.05 * new Set(ws.map((w) => w.id)).size;
+      if (count(run, 'spezialist') && ws.every((w) => w.id === ws[0].id)) m *= 1.35;
+    }
+    return m;
+  }
   const weaponSlow = (run) => Math.min(0.45, 0.15 * count(run, 'eisglasur'));
+  function targetMult(run, e) {
+    let m = 1;
+    const ice = count(run, 'eistee');
+    if (ice && e.slowT > 0) m *= 1 + 0.2 * ice;
+    const acc = count(run, 'brandbeschleuniger');
+    if (acc && e.burnT > 0) m *= 1 + 0.15 * acc;
+    return m;
+  }
+  const burnMult = (run) => 1 + 0.4 * count(run, 'brandbeschleuniger');
+  const igniteChance = (run) => 0.05 * count(run, 'zunder');
+  const extraPierce = (run) => count(run, 'spitzstreusel');
+  const bounce = (run) => count(run, 'gummistreusel');
+  const echoChance = (run) => (count(run, 'zwillingslauf') ? 1 : Math.min(0.6, 0.12 * count(run, 'doppelabzug')));
+  const discount = (run) => (run ? Math.max(0.6, 1 - 0.06 * count(run, 'rabattmarke')) : 1);
+  const available = (run, it) => !maxed(run, it);
+
+  // called by DD.Weapons.hit for every weapon hit that dealt damage
+  function onHit(e, dealt, crit) {
+    const run = sync();
+    if (!run || e.dead || !(e.hp > 0)) return;
+    const frost = count(run, 'frostkern');
+    if (frost && Math.random() < 0.08 * frost) {
+      e.slowF = Math.max(e.slowF || 0, 0.85); e.slowT = Math.max(e.slowT || 0, 1.5);
+      DD.FX.burst(e.x, e.y, { colors: ['#bff0ff', '#ffffff'], count: 6, speed: 90, life: 0.4, size: 4, shape: 'star' });
+    }
+    const exe = count(run, 'henker');
+    if (exe && !e.boss && e.hp < e.maxHp * (0.12 + 0.08 * (exe - 1))) {
+      DD.FX.burst(e.x, e.y, { colors: ['#ffffff', '#ff4a6a'], count: 8, speed: 160, life: 0.3, size: 4, shape: 'spark' });
+      DD.Enemies.damage(e, e.hp + 1, { source: 'blast' });
+    }
+  }
 
   function onCrit(e, amount) {
     const run = sync();
+    const blood = count(run, 'blutorange');
+    if (blood && fx.critHeal >= 1) { fx.critHeal -= 1; DD.Game.healPlayer(blood); }
     const n = count(run, 'blitzkaramell');
     if (!n || fx.arcCd > 0) return;
     fx.arcCd = 0.3 / n;
     queue({ type: 'arc', wait: 0.04, from: e, x: e.x, y: e.y, dmg: amount * 0.6 });
+  }
+
+  // Phoenix: called by the game right before a lost run
+  function revive(run) {
+    if (!run || !count(run, 'phoenix') || run.phoenixUsed) return false;
+    run.phoenixUsed = true;
+    const p = run.player;
+    p.hp = Math.round(run.stats.maxHp * 0.5);
+    p.invuln = 2.5;
+    DD.FX.text(p.x, p.y - 50, 'Wiederauferstanden!', { color: '#ffb03b', size: 26, life: 1.6, crit: true });
+    DD.FX.ring(p.x, p.y, 220, '#ffb03b', 0.6);
+    DD.Weapons.explode(p.x, p.y, 220, scaled(run, 30), { knock: 600, color: '#ffb03b', shake: 10, noCrit: true });
+    if (DD.Audio) DD.Audio.play('levelup', { vol: 0.8 });
+    return true;
   }
 
   function addZone(z) {
@@ -10595,6 +11252,28 @@
     const oven = count(run, 'ofenturbo');
     if (oven) fx.overdrive = 3;
     if (n < 1) return;
+
+    if (count(run, 'schwarzwaelder')) {
+      const list = run.enemies;
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        if (e.dead || e.boss) continue;
+        const dx = d.x - e.x, dy = d.y - e.y, dist = Math.hypot(dx, dy);
+        if (dist < 30 || dist > 300) continue;
+        const k = 700 * (1 - (e.kbRes || 0));
+        e.kx += (dx / dist) * k; e.ky += (dy / dist) * k;
+      }
+      DD.FX.ring(d.x, d.y, 300, '#3a1d4a', 0.45);
+    }
+
+    const works = count(run, 'feuerwerk');
+    if (works) {
+      const p = run.player;
+      for (let i = 0; i < 3 * works; i++) {
+        DD.Weapons.spawnBullet({ kind: 'rocket', x: p.x, y: p.y, angle: DD.rand(TAU), speed: 380, life: 2.2, r: 6, tier: 2,
+          dmg: scaled(run, 12) * loopDmg, pierce: 0, knock: 180, homing: 6, boom: 56 * run.stats.explosion, noCrit: true });
+      }
+    }
 
     const heal = count(run, 'trostberliner');
     if (heal) DD.Game.healPlayer(Math.min(4, n) * heal);
@@ -10635,6 +11314,7 @@
     const e = d.enemy;
     const pop = count(run, 'knallbonbon');
     if (pop && Math.random() < 0.12 * pop) queue({ type: 'pop', wait: 0.09, x: e.x, y: e.y, dmg: scaled(run, 13) });
+    if (count(run, 'zuckerrausch') && fx.rush.length < 15) fx.rush.push(4);
     const tip = count(run, 'trinkgeld');
     if (tip && ++fx.tips >= 20) {
       fx.tips = 0;
@@ -10650,6 +11330,13 @@
     if (n && fx.shockCd <= 0) {
       fx.shockCd = 0.8;
       queue({ type: 'shock', wait: 0, dmg: scaled(run, 14) * n, radius: 140 + 20 * n });
+    }
+    const thorns = count(run, 'stachelkruste');
+    if (thorns && fx.thornCd <= 0) {
+      fx.thornCd = 0.3;
+      const p = run.player;
+      DD.FX.burst(p.x, p.y, { colors: ['#c3c8dc', '#ffffff'], count: 12, speed: 260, life: 0.3, size: 3, shape: 'spark' });
+      DD.Weapons.explode(p.x, p.y, 110, scaled(run, 16) * thorns, { knock: 220, noFx: true, noCrit: true, lsScale: 0, silent: true });
     }
   });
 
@@ -10697,6 +11384,13 @@
       DD.FX.ring(p.x, p.y, r, '#ffd1e6', 0.35);
       W.explode(p.x, p.y, r, job.dmg, { knock: 480, noFx: true, noCrit: true, lsScale: 0 });
       DD.FX.shake(6);
+    } else if (job.type === 'hail') {
+      const e = job.target;
+      const x = e && !e.dead ? e.x : job.x, y = e && !e.dead ? e.y : job.y;
+      DD.FX.lightning([{ x: x + 40, y: y - 260 }, { x: x, y: y }], '#ffe066');
+      W.explode(x, y, 48 * ex, job.dmg, { knock: 120, noFx: true, noCrit: true, silent: Math.random() < 0.6 });
+      DD.FX.ring(x, y, 48 * ex, '#ffe066', 0.25);
+      DD.FX.burst(x, y, { colors: ['#ff8ad0', '#ffe066', '#ffffff'], count: 6, speed: 140, life: 0.3, size: 3, shape: 'sprinkle' });
     } else if (job.type === 'arc') {
       const next = DD.Enemies.nearest(job.x, job.y, 180, new Set([job.from]));
       if (next && next !== job.from && !next.dead) {
@@ -10750,6 +11444,26 @@
     fx.arcCd = Math.max(0, fx.arcCd - dt);
     fx.novaCd = Math.max(0, fx.novaCd - dt);
     fx.puffCd = Math.max(0, fx.puffCd - dt);
+    fx.thornCd = Math.max(0, fx.thornCd - dt);
+    fx.critHeal = Math.min(3, fx.critHeal + dt * 1.5);
+    if (fx.rush.length) {
+      for (let i = 0; i < fx.rush.length; i++) fx.rush[i] -= dt;
+      while (fx.rush.length && fx.rush[0] <= 0) fx.rush.shift();
+    }
+    updateSatellites(run, dt);
+    updateTurrets(run, dt);
+    const hail = count(run, 'hagelsturm');
+    if (hail) {
+      fx.hailCd -= dt;
+      if (fx.hailCd <= 0) {
+        fx.hailCd = 3;
+        const live = run.enemies.filter((e) => !e.dead && !(e.spawnT > 0));
+        for (let i = 0; i < 8 && live.length; i++) {
+          const e = DD.pick(live);
+          queue({ type: 'hail', wait: i * 0.09, target: e, x: e.x, y: e.y, dmg: scaled(run, 11) * run.stats.weaponDmg });
+        }
+      }
+    }
 
     const smoke = count(run, 'qualmreifen');
     if (smoke && p.drifting && fx.puffCd <= 0 && Math.hypot(p.vx, p.vy) > 60) {
@@ -10782,6 +11496,98 @@
       for (let i = 0; i < due.length; i++) runJob(run, due[i]);
     }
     updateZones(run, dt);
+  }
+
+  // ---------- sugar-cube satellites ----------
+  const SAT_R = 92;
+  function satellites(run) {
+    const n = count(run, 'satelliten');
+    return n ? 1 + n : 0;
+  }
+  function updateSatellites(run, dt) {
+    const n = satellites(run);
+    if (!n) return;
+    const p = run.player;
+    fx.satA += dt * 3.2;
+    const dmg = scaled(run, 7);
+    const list = run.enemies;
+    for (let k = 0; k < n; k++) {
+      const a = fx.satA + (k / n) * TAU;
+      const x = p.x + Math.cos(a) * SAT_R, y = p.y + Math.sin(a) * SAT_R;
+      for (let i = 0, len = list.length; i < len; i++) {
+        const e = list[i];
+        if (e.dead || e.spawnT > 0) continue;
+        const rr = e.r + 14;
+        if (DD.dist2(e.x, e.y, x, y) > rr * rr) continue;
+        const last = fx.satHits.get(e);
+        if (last !== undefined && fx.t - last < 0.5) continue;
+        fx.satHits.set(e, fx.t);
+        DD.Weapons.hit(e, dmg, { kx: Math.cos(a) * 160, ky: Math.sin(a) * 160, noCrit: true, quiet: true });
+        DD.FX.burst(x, y, { colors: ['#ffffff', '#e7e2f2'], count: 3, speed: 90, life: 0.25, size: 3 });
+      }
+    }
+  }
+
+  // ---------- bakery turrets ----------
+  function updateTurrets(run, dt) {
+    const n = count(run, 'geschuetz');
+    if (!n) return;
+    const p = run.player, A = DD.ARENA;
+    if (!fx.turrets) {
+      fx.turrets = [];
+      for (let i = 0; i < n; i++) {
+        const a = DD.rand(TAU), d = DD.rand(120, 220);
+        fx.turrets.push({ x: DD.clamp(p.x + Math.cos(a) * d, 60, A.w - 60), y: DD.clamp(p.y + Math.sin(a) * d, 60, A.h - 60),
+          cd: 1 + i * 0.2, aim: 0, recoil: 0, t: 0 });
+      }
+    }
+    for (const t of fx.turrets) {
+      t.t += dt;
+      t.cd -= dt;
+      t.recoil = Math.max(0, t.recoil - dt * 7);
+      const e = DD.Weapons.acquire(t.x, t.y, 380);
+      if (!e) continue;
+      const a = Math.atan2(e.y - t.y, e.x - t.x);
+      t.aim += DD.angleDiff(t.aim, a) * Math.min(1, dt * 12);
+      if (t.cd > 0) continue;
+      t.cd = 0.42;
+      t.recoil = 1;
+      DD.Weapons.spawnBullet({ kind: 'sprinkle', x: t.x + Math.cos(a) * 12, y: t.y + Math.sin(a) * 12, angle: a, speed: 760,
+        life: 0.6, r: 4, tier: 2, dmg: scaled(run, 5) * run.stats.weaponDmg, pierce: 0, knock: 50, noCrit: true });
+    }
+  }
+
+  let cubeCv = null;
+  function drawOver(ctx) {
+    const run = DD.run;
+    if (!run || fx.run !== run || !run.player) return;
+    if (fx.turrets) {
+      for (const t of fx.turrets) {
+        const pop = Math.min(1, t.t / 0.3);
+        ctx.save();
+        ctx.globalAlpha = pop;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.ellipse(t.x + 3, t.y + 6, 17, 11, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#3a3150'; ctx.strokeStyle = '#1a0b26'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(t.x, t.y, 15, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(t.x, t.y, 11, 0, TAU); ctx.stroke();
+        ctx.restore();
+        DD.Art.turret(ctx, 'sprinkler', t.x, t.y, t.aim, 2, t.recoil);
+      }
+    }
+    const n = satellites(run);
+    if (n) {
+      if (!cubeCv) cubeCv = DD.Art.icon('sugar', 34);
+      const p = run.player;
+      for (let k = 0; k < n; k++) {
+        const a = fx.satA + (k / n) * TAU;
+        const x = p.x + Math.cos(a) * SAT_R, y = p.y + Math.sin(a) * SAT_R;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(fx.satA * 2 + k);
+        ctx.drawImage(cubeCv, -15, -15, 30, 30);
+        ctx.restore();
+      }
+    }
   }
 
   function drawUnder(ctx) {
@@ -10823,9 +11629,20 @@
     fireRateMult: fireRateMult,
     damageMult: damageMult,
     weaponSlow: weaponSlow,
+    targetMult: targetMult,
+    burnMult: burnMult,
+    igniteChance: igniteChance,
+    extraPierce: extraPierce,
+    bounce: bounce,
+    echoChance: echoChance,
+    discount: discount,
+    available: available,
+    onHit: onHit,
+    revive: revive,
     onCrit: onCrit,
     update: update,
     drawUnder: drawUnder,
+    drawOver: drawOver,
     reset: reset
   };
 
@@ -10912,9 +11729,10 @@
   const activeRun = () => DD.run || curRun;
   const waveOf = (run) => Math.max(1, (run && run.wave) || 1);
   const priceFactor = (wave) => 1 + 0.08 * (wave - 1) + 0.007 * (wave - 1) * (wave - 1);
+  const discount = () => (DD.Items && DD.Items.discount ? DD.Items.discount(activeRun()) : 1);
   const weaponPrice = (id, tier, wave) =>
-    Math.round(DD.Weapons.DEFS[id].basePrice * TIER_PRICE[tier - 1] * priceFactor(wave));
-  const itemPrice = (it, wave) => Math.round(it.price * priceFactor(wave));
+    Math.round(DD.Weapons.DEFS[id].basePrice * TIER_PRICE[tier - 1] * priceFactor(wave) * discount());
+  const itemPrice = (it, wave) => Math.round(it.price * priceFactor(wave) * discount());
   const maxTier = (wave) => (wave >= 9 ? 4 : wave >= 5 ? 3 : wave >= 2 ? 2 : 1);
 
   // the shop is silent: the UI plays buy / sell / merge / reroll / lock / deny sounds
@@ -10941,12 +11759,14 @@
     tier = DD.clamp(tier || 1, 1, MAX_TIER);
     if (hasFreeSlot(run)) {
       run.player.weapons.push({ id: id, tier: tier, cd: 0.2, aim: run.player.angle, recoil: 0 });
+      DD.recomputeStats(run);
       return 'added';
     }
     const i = mergeTarget(run, id, tier);
     if (i < 0) return null;
     run.player.weapons[i].tier = tier + 1;
     run.player.weapons[i].recoil = 1;
+    DD.recomputeStats(run);
     return 'merged';
   }
   const giveWeapon = (run, id, tier) => addWeapon(run, id, tier) !== null;
@@ -11120,6 +11940,7 @@
     const value = sellValue(slot);
     run.player.weapons.splice(slot, 1);
     run.sprinkles += value;
+    DD.recomputeStats(run);
     return ok({ value: value });
   }
 
@@ -11138,6 +11959,7 @@
     w.tier += 1;
     w.recoil = 1;
     run.player.weapons.splice(j, 1);
+    DD.recomputeStats(run);
     return ok({ slot: run.player.weapons.indexOf(w) });
   }
 
@@ -12525,6 +13347,27 @@
       lineList(mods),
       lines.map((l) => h('p', l)));
   }
+  // weapon classes: one small tag per class on the car, with the set bonus steps as tooltip
+  function setBar(run) {
+    const info = attempt('setInfo', () => DD.Weapons.setInfo(run), []);
+    const bar = h('span.dd-sets');
+    for (const s of info) {
+      if (!s.count) continue;
+      const tag = navify(h('span.dd-set', { class: s.step ? 'on' : '', style: '--c:' + s.color },
+        h('i'), s.name, h('b', String(s.count))), {
+        fid: 'set-' + s.id, silent: true,
+        tip: () => h('div', { class: 'r' + (s.step >= 6 ? 4 : s.step >= 4 ? 3 : s.step ? 2 : 1) },
+          h('h4', s.name),
+          h('div.dd-rar', s.count + ' Waffe' + (s.count === 1 ? '' : 'n') + ' dieser Klasse'),
+          s.steps.map((st) => h('div.dd-setstep', { class: s.count >= st.need ? 'got' : '' },
+            h('b', st.need + '×'),
+            h('span', modLines(st.mods).concat(st.ignite ? [Math.round(st.ignite * 100) + '% Chance auf Brand'] : []).join(', ')))))
+      });
+      bar.appendChild(tag);
+    }
+    return bar;
+  }
+
   function itemsGrid(run) {
     const items = (run && run.items) || {};
     const ids = Object.keys(items).filter((id) => items[id] > 0);
@@ -12759,7 +13602,7 @@
           h('div.dd-shopmain',
             h('div.dd-offers', offerCards),
             h('div.dd-section',
-              h('h3', 'Waffen', h('small', weapons.length + ' / ' + slots)),
+              h('h3', 'Waffen', setBar(run), h('small', weapons.length + ' / ' + slots)),
               h('div.dd-wslots', { class: 'n' + slots }, weaponCards)),
             h('div.dd-section.grow',
               h('h3', 'Eingebaute Teile'),
@@ -13857,7 +14700,10 @@
       DD.FX.shake(9); DD.FX.hitstop(0.05); DD.FX.flash('#ff1f4b', 0.22);
       DD.Audio.play('hurt');
       DD.emit('hurt', { amount: dmg });
-      if (p.hp <= 0) { p.hp = 0; G.gameOver(); }
+      if (p.hp <= 0) {
+        if (DD.Items.revive && DD.Items.revive(run)) return true;
+        p.hp = 0; G.gameOver();
+      }
       return true;
     },
     healPlayer(amount) {
@@ -13916,7 +14762,7 @@
         G.healPlayer(heal);
         if (!silent) { DD.Audio.play('heart'); DD.FX.text(p.x, p.y - 36, '+' + heal, { color: '#6dff8f', size: 22 }); }
       } else if (q.type === 'crate') {
-        const pool = DD.Items.LIST.filter((it) => !(it.max && (run.items[it.id] || 0) >= it.max));
+        const pool = DD.Items.LIST.filter((it) => DD.Items.available(run, it));
         const maxRar = run.wave < 5 ? 2 : run.wave < 10 ? 3 : 4;
         const fit = pool.filter((it) => it.rarity <= maxRar);
         const item = DD.pick(fit.length ? fit : pool);

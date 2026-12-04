@@ -33,6 +33,11 @@ Dein Lieferwagen zieht eine Zuckerguss-Spur. Kreuzt du sie, schliesst sich ein R
 - **Arena-Gefahren:** Hafen = Kranlasten, Markt = Einkaufswagen, Burg = Säurestrahlen. Treffen auch Gegner.
 - **Aufträge:** ein Bonus-Ziel pro Welle. **Story:** Prolog, Fahrer-Sprüche, Boss-Niederlagen. 4. Schärfegrad «Alarm».
 
+## Neu in V5
+- **8 neue Waffen mit eigenen Mechaniken:** Crème-brûlée-Brenner (Brand), Wunderkerzen-Rakete (zielsuchend), Zuckerstrahl-Laser (durchbohrt alles), Teigroller-Stampfer (betäubt rundum), Schoko-Gatling (dreht hoch), Münzschleuder (stärker mit vollem Beutel), Sirup-Spritze (heilt) und Eiskugel-Werfer (friert ein).
+- **Waffenklassen mit Set-Boni:** Schnellfeuer, Präzision, Explosiv, Elementar, Nahkampf und Werkstatt, mit Boni bei 2, 4 und 6 Waffen.
+- **33 neue Teile:** Durchschlag, Abpraller, Doppelschuss, Henker, Zuckerwürfel-Satelliten, Bäckerei-Geschütz, Streusel-Hagel, Phönix-Wiederbelebung, Zusatz-Waffenplatz und viele mehr.
+
 ## Neu in V4
 - **Neues Menü-Design:** dunkle Panels, klare Karten in Seltenheitsfarben, grüne und rote Werte.
 - **Garage als Autowahl:** Donut-Werkstatt und Tuning-Halle, die Autos stehen in 3D in ihren Garagen. Scrollen mit Pfeilen, Mausrad, Ziehen oder Tasten.
