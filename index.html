@@ -631,7 +631,7 @@
   'use strict';
   const DD = (window.DD = {});
 
-  DD.VIEW_H = 660; // world units visible vertically (smaller = closer camera)
+  DD.VIEW_H = 630; // world units visible vertically (smaller = closer camera)
   DD.ARENA = { w: 2200, h: 1500 };
   DD.FINAL_WAVE = 15;
   DD.run = null;
@@ -680,7 +680,8 @@
     speed: 1, grip: 1, boost: 1, ramDmg: 1,
     trailLen: 720, trailWidth: 1, trailBurn: 0, loopDmg: 1,
     weaponDmg: 1, fireRate: 1, range: 1, crit: 0.05, critMult: 2, explosion: 1,
-    pickupRange: 100, greed: 1, luck: 0
+    pickupRange: 100, greed: 1, luck: 0,
+    zoneDur: 1, zoneDmg: 1, zoneHeal: 1, bounty: 1
   };
   // pct: shown as percent. flat: shown as number.
   DD.STAT_INFO = {
@@ -705,7 +706,11 @@
     explosion: { name: 'Explosionsradius', icon: 'bomb', pct: true },
     pickupRange: { name: 'Sammelradius', icon: 'magnet' },
     greed: { name: 'Streusel-Bonus', icon: 'coin', pct: true },
-    luck: { name: 'Glück', icon: 'clover' }
+    luck: { name: 'Glück', icon: 'clover' },
+    zoneDur: { name: 'Zuckerfeld-Dauer', icon: 'sugar', pct: true },
+    zoneDmg: { name: 'Zuckerfeld-Schaden', icon: 'fire', pct: true },
+    zoneHeal: { name: 'Zuckerfeld-Heilung', icon: 'heart', pct: true },
+    bounty: { name: 'Auftragsprämie', icon: 'star', pct: true }
   };
   DD.formatMod = (key, v) => {
     const info = DD.STAT_INFO[key] || { name: key };
@@ -774,7 +779,8 @@
   DD.DIFFICULTIES = [
     { name: 'Süss', desc: 'Zum Reinschnuppern', hp: 0.75, dmg: 0.6, speed: 0.92 },
     { name: 'Würzig', desc: 'So war es gedacht', hp: 1, dmg: 1, speed: 1 },
-    { name: 'Sauer', desc: 'Nur für Profis', hp: 1.4, dmg: 1.35, speed: 1.1 }
+    { name: 'Sauer', desc: 'Nur für Profis', hp: 1.4, dmg: 1.35, speed: 1.1 },
+    { name: 'Alarm', desc: 'Immer Mutationen. Gnadenlos.', hp: 1.75, dmg: 1.65, speed: 1.17 }
   ];
 
   DD.xpNeeded = (level) => Math.round(10 + level * 7 + level * level * 0.6);
@@ -801,7 +807,7 @@
   const defaults = () => ({
     unlocked: ['rosa'], bestWave: 0, totalKills: 0, bestLoop: 0, wins: 0, runs: 0, seenHelp: false,
     lastCar: 'rosa', lastDifficulty: 1,
-    settings: { sfx: 0.8, music: 0.6, shake: 1, numbers: true }
+    settings: { sfx: 0.8, music: 0.6, shake: 1, numbers: true, fx: 'auto' }
   });
   DD.save = defaults();
   try {
@@ -4218,6 +4224,666 @@
 
 </script>
   <script>
+/* DONUT DRIFT — world scenery: per-theme colour grade, animated ground shimmer, ambient life.
+   Everything here is cheap (a few dozen primitives per frame) and purely cosmetic. */
+(function () {
+  'use strict';
+  const DD = window.DD;
+  const TAU = Math.PI * 2;
+
+  const GRADE = {
+    harbor: { ambient: '#d2cdf0', tint: '#e8e4ff', bloom: 0.7 },
+    market: { ambient: '#ead6dc', tint: '#fff0e0', bloom: 0.75 },
+    castle: { ambient: '#c3d6c0', tint: '#e6ffe0', bloom: 0.8 }
+  };
+
+  const LIFT = { harbor: '#232a4c', market: '#3a2a30', castle: '#24362a' };
+
+  // ambient life per theme: [colour list, size, speed, drift pattern]
+  const LIFE = {
+    harbor: { n: 46, cols: ['#ffffff', '#cfe4ff', '#ffb9e0'], kind: 'mist' },
+    market: { n: 60, cols: ['#ff5fa2', '#ffd34a', '#7dffb2', '#3fd5ff', '#ffffff'], kind: 'confetti' },
+    castle: { n: 42, cols: ['#b6ff2a', '#eaffb0', '#7dff2a'], kind: 'ember' }
+  };
+
+  let theme = 'harbor', parts = [], seed = 1;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+  function spawn(view, anywhere) {
+    const L = LIFE[theme];
+    const p = {
+      x: view.x + rnd() * view.w, y: anywhere ? view.y + rnd() * view.h : view.y - 20,
+      z: 0.4 + rnd() * 0.9, ph: rnd() * TAU, c: L.cols[(rnd() * L.cols.length) | 0], r: rnd() * TAU
+    };
+    return p;
+  }
+
+  DD.Scenery = {
+    reset(th) { theme = LIFE[th] ? th : 'harbor'; parts = []; seed = 12345; },
+    update() {},
+    // animated details painted on the floor, under the actors
+    drawGround(ctx, view, t) {
+      // lift the shadows so the floor reads as colourful ground, not a black void
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = LIFT[theme];
+      ctx.fillRect(view.x - 4, view.y - 4, view.w + 8, view.h + 8);
+      ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(view.x - 4, view.y - 4, view.w + 8, view.h + 8);
+      ctx.restore();
+      if (theme === 'harbor') {
+        // slow water-like light streaks drifting over the quay
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        for (let i = 0; i < 9; i++) {
+          const x = view.x + ((i * 331 + t * 14) % (view.w + 300)) - 150, y = view.y + ((i * 197) % view.h);
+          ctx.strokeStyle = 'rgba(150,200,255,' + (0.05 + 0.03 * Math.sin(t * 1.4 + i)) + ')';
+          ctx.lineWidth = 3 + (i % 3); ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 40, y - 8, x + 90, y); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (theme === 'castle') {
+        // faint pulsing green glow seeping through the stones
+        const a = 0.05 + 0.03 * Math.sin(t * 2);
+        const g = ctx.createRadialGradient(DD.ARENA.w / 2, DD.ARENA.h / 2, 80, DD.ARENA.w / 2, DD.ARENA.h / 2, 900);
+        g.addColorStop(0, 'rgba(160,255,60,' + a + ')'); g.addColorStop(1, 'rgba(160,255,60,0)');
+        ctx.fillStyle = g; ctx.fillRect(view.x, view.y, view.w, view.h);
+      }
+    },
+    // ambient particles drifting above the floor, below the effects
+    drawOver(ctx, view, t) {
+      const L = LIFE[theme], dt = 1 / 60;
+      while (parts.length < L.n) parts.push(spawn(view, true));
+      ctx.save();
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        if (L.kind === 'mist') { p.x += (10 + 8 * Math.sin(p.ph + t * 0.4)) * dt * p.z; p.y += 6 * dt * p.z; }
+        else if (L.kind === 'confetti') { p.y += (34 + 22 * p.z) * dt; p.x += Math.sin(p.ph + t * 1.6) * 26 * dt; p.r += dt * 2.2; }
+        else { p.y -= (14 + 14 * p.z) * dt; p.x += Math.sin(p.ph + t * 0.9) * 14 * dt; }
+        if (p.x < view.x - 40 || p.x > view.x + view.w + 40 || p.y > view.y + view.h + 30 || p.y < view.y - 40) {
+          const q = spawn(view, false);
+          if (L.kind === 'ember') q.y = view.y + view.h + 10;
+          parts[i] = q; continue;
+        }
+        ctx.globalAlpha = L.kind === 'mist' ? 0.07 * p.z : L.kind === 'ember' ? 0.5 + 0.4 * Math.sin(t * 3 + p.ph) : 0.7;
+        ctx.fillStyle = p.c;
+        if (L.kind === 'confetti') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(1, Math.abs(Math.sin(p.r * 1.3)) * 0.8 + 0.2); ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
+        else { ctx.beginPath(); ctx.arc(p.x, p.y, (L.kind === 'mist' ? 12 : 2.6) * p.z, 0, TAU); ctx.fill(); }
+      }
+      ctx.restore();
+    },
+    grade(th) {
+      const g = GRADE[th] || GRADE.harbor;
+      if (DD.run && DD.run.mod && DD.run.mod.dark) return { ambient: '#1c1a3e', tint: g.tint, bloom: g.bloom + 0.25 };
+      return g;
+    }
+  };
+})();
+
+</script>
+  <script>
+/* DONUT DRIFT — the twists that give every wave its own face:
+   1. Zuckerfelder   a closed ring leaves a glossy sugar field that slows and burns enemies and heals you
+   2. Mutationen     every wave from 2 on rolls a rule change (blackout, black ice, rush hour ...)
+   3. Arena-Gefahren each district fights back: harbour cranes, market carts, castle acid vents
+   4. Aufträge       one optional bounty per wave with a reward
+   Pure gameplay + canvas; reads and writes only DD.run.mod, enemies via DD.Enemies.damage, the player via DD.Game. */
+(function () {
+  'use strict';
+  const DD = window.DD;
+  const TAU = Math.PI * 2;
+
+  // ---------------------------------------------------------------- data
+  const MODS = [
+    { id: 'rush', name: 'Rushhour', desc: 'Alle sind schneller – und lassen mehr Streusel fallen', speed: 1.22, drop: 1.5, color: '#ff9a3d' },
+    { id: 'dark', name: 'Blackout', desc: 'Das Licht ist aus – folge deinem Scheinwerfer', dark: true, drop: 1.25, color: '#9aa6ff' },
+    { id: 'ice', name: 'Glatteis', desc: 'Der Boden ist glatt – du rutschst weiter', slide: true, color: '#bff4ff' },
+    { id: 'elite', name: 'Elite-Jagd', desc: 'Viele Elite-Gegner mit fetter Beute', elite: 0.28, drop: 1.2, color: '#ffd93d' },
+    { id: 'storm', name: 'Zuckersturm', desc: 'Streusel fliegen dir zu, aber du regenerierst nicht', magnet: true, noregen: true, color: '#ff5fa2' },
+    { id: 'rain', name: 'Sauerregen', desc: 'Saure Tropfen fallen vom Himmel', rain: true, color: '#9dff3a' }
+  ];
+
+  const CONTRACTS = [
+    { id: 'ring', text: (g) => 'Schliesse einen Ring mit ' + g + '+ Gegnern', goal: (w) => (w < 7 ? 4 : w < 11 ? 6 : 8), one: true },
+    { id: 'kills', text: (g) => 'Besiege ' + g + ' Gegner', goal: (w) => 22 + w * 3 },
+    { id: 'clean', text: () => 'Überstehe die Welle ohne Treffer', goal: () => 1, one: true },
+    { id: 'zone', text: (g) => 'Besiege ' + g + ' Gegner in Zuckerfeldern', goal: (w) => 6 + Math.floor(w * 0.6) },
+    { id: 'ram', text: (g) => 'Ramme ' + g + ' Gegner mit dem Boost um', goal: (w) => 6 + Math.floor(w * 0.5) },
+    { id: 'combo', text: () => 'Schliesse zwei Ringe in 6 Sekunden', goal: () => 2, one: true }
+  ];
+
+  // ---------------------------------------------------------------- state
+  let zones = [], haz = [], mod = null, lastMod = null, contract = null;
+  let clock = 0, hazT = 2, rainT = 1, waveHits = 0, loopTimes = [];
+  let hud = null, chipMod = null, chipCt = null, hudKey = '';
+
+  const diffDmg = () => { const r = DD.run; return (r && DD.DIFFICULTIES[r.difficulty] ? DD.DIFFICULTIES[r.difficulty].dmg : 1); };
+  const waveDmg = (base, per) => (base + per * ((DD.run.wave || 1) - 1)) * diffDmg();
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function inPoly(poly, x, y) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+    }
+    return c;
+  }
+  function hurtEnemy(e, amount, kx, ky, source) {
+    if (e.dead || e.spawnT > 0) return;
+    if (e.boss) amount = Math.min(amount, e.maxHp * 0.025);
+    DD.Enemies.damage(e, amount, { source: source || 'hazard', kx: kx || 0, ky: ky || 0 });
+  }
+  function hurtPlayer(amount, sx, sy) {
+    if (DD.run && DD.Game.state === 'playing') DD.Game.damagePlayer(Math.round(amount), sx, sy);
+  }
+
+  // ---------------------------------------------------------------- HUD
+  let noHud = false;
+  function buildHud() {
+    if (hud || noHud) return;
+    if (!document.body || !document.head || !document.head.appendChild) { noHud = true; return; }
+    const st = document.createElement('style');
+    st.textContent = `
+      #dd-twist { position: fixed; left: 14px; top: 104px; z-index: 12; display: none; flex-direction: column; gap: 6px; width: 232px; pointer-events: none;
+        font: 900 13px/1.25 "Arial Rounded MT Bold","Segoe UI Black",system-ui,sans-serif; color: #fff; }
+      body.tc-on #dd-twist { top: 120px; transform: scale(1.15); transform-origin: top left; }
+      .dd-chip { padding: 7px 11px 8px; border-radius: 12px; background: rgba(24,10,44,.82); border: 3px solid var(--c,#ff5fa2); box-shadow: 0 3px 0 rgba(0,0,0,.35); animation: ddChipIn .45s cubic-bezier(.2,1.6,.4,1); }
+      .dd-chip { box-sizing: border-box; width: 100%; }
+      .dd-chip b { display: block; font-size: 11px; letter-spacing: 1.5px; color: var(--c,#ff5fa2); text-transform: uppercase; }
+      .dd-chip i { display: block; font-style: normal; font-weight: 700; opacity: .85; font-size: 12px; }
+      .dd-chip .bar { height: 7px; margin-top: 5px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; }
+      .dd-chip .bar span { display: block; height: 100%; width: 0; background: var(--c,#ff5fa2); transition: width .2s; }
+      .dd-chip.done { background: rgba(30,90,50,.9); border-color: #7dffb2; --c: #7dffb2; }
+      .dd-chip.fail { opacity: .55; filter: grayscale(.7); }
+      @keyframes ddChipIn { from { transform: translateX(-30px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }`;
+    document.head.appendChild(st);
+    hud = document.createElement('div'); hud.id = 'dd-twist';
+    chipMod = document.createElement('div'); chipMod.className = 'dd-chip';
+    chipCt = document.createElement('div'); chipCt.className = 'dd-chip';
+    hud.appendChild(chipMod); hud.appendChild(chipCt);
+    document.body.appendChild(hud);
+  }
+  function refreshHud() {
+    buildHud();
+    if (noHud || !hud) return;
+    const run = DD.run;
+    const playing = run && (DD.Game.state === 'playing' || DD.Game.state === 'waveend');
+    hud.style.display = playing && (mod || contract) ? 'flex' : 'none';
+    if (!playing) return;
+    chipMod.style.display = mod ? 'block' : 'none';
+    if (mod) {
+      const k = 'm' + mod.id;
+      if (chipMod.dataset.k !== k) { chipMod.dataset.k = k; chipMod.style.setProperty('--c', mod.color); chipMod.innerHTML = '<b>Mutation · ' + mod.name + '</b><i>' + mod.desc + '</i>'; chipMod.style.animation = 'none'; void chipMod.offsetWidth; chipMod.style.animation = ''; }
+    }
+    chipCt.style.display = contract ? 'block' : 'none';
+    if (contract) {
+      const pct = Math.min(1, contract.n / contract.goal);
+      const k = 'c' + contract.id + contract.goal + contract.state + contract.n;
+      if (chipCt.dataset.k !== k) {
+        chipCt.dataset.k = k;
+        chipCt.className = 'dd-chip' + (contract.state === 'done' ? ' done' : contract.state === 'fail' ? ' fail' : '');
+        const prog = contract.id === 'clean' ? (contract.state === 'fail' ? 'Getroffen!' : contract.state === 'done' ? 'Geschafft!' : 'Bisher ohne Treffer') : contract.n + ' / ' + contract.goal;
+        chipCt.innerHTML = '<b>' + (contract.state === 'done' ? 'Auftrag erfüllt' : 'Auftrag · +' + contract.reward + ' Streusel') + '</b><i>' + contract.label + '</i><i>' + prog + '</i>' +
+          (contract.id === 'clean' ? '' : '<div class="bar"><span style="width:' + Math.round(pct * 100) + '%"></span></div>');
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- contracts
+  function pickContract(wave) {
+    const pool = CONTRACTS.filter((c) => !(c.id === 'zone' && wave < 3));
+    const c = DD.pick(pool);
+    const goal = c.goal(wave);
+    return { id: c.id, goal, n: 0, state: 'open', label: c.text(goal), reward: Math.round((8 + wave * 3.2) * DD.run.stats.bounty), t0: 0 };
+  }
+  function progress(id, amount) {
+    if (!contract || contract.state !== 'open' || contract.id !== id) return;
+    contract.n = Math.min(contract.goal, contract.n + (amount || 1));
+    if (contract.n >= contract.goal && id !== 'clean') complete();
+  }
+  function complete() {
+    const run = DD.run;
+    if (!contract || contract.state === 'done') return;
+    contract.state = 'done'; contract.n = contract.goal; run.contractsDone = (run.contractsDone || 0) + 1;
+    run.sprinkles += contract.reward;
+    const p = run.player;
+    DD.FX.text(p.x, p.y - 70, 'AUFTRAG ERFÜLLT!', { color: '#7dffb2', size: 26, life: 1.6, crit: true });
+    DD.FX.text(p.x, p.y - 44, '+' + contract.reward + ' Streusel', { color: '#ffd93d', size: 20, life: 1.4 });
+    DD.FX.ring(p.x, p.y, 120, '#7dffb2', 0.5);
+    DD.FX.burst(p.x, p.y, { count: 22, colors: ['#7dffb2', '#ffd93d', '#fff'], speed: 320, life: 0.8, size: 6, shape: 'star' });
+    DD.Audio.play('levelup', { vol: 0.8 });
+    if (DD.chance(0.35) && DD.Game.spawnPickup) DD.Game.spawnPickup(p.x, p.y, 'heart', 1);
+    DD.save.contracts = (DD.save.contracts || 0) + 1; DD.persist();
+  }
+
+  // ---------------------------------------------------------------- zones
+  function addZone(d) {
+    if (d.count < 2 || !d.poly || d.poly.length < 4) return;
+    const run = DD.run, p = run.player;
+    let inside = false;
+    for (const z of zones) if (inPoly(z.poly, d.x, d.y)) inside = true;
+    const poly = d.poly.map((q) => ({ x: q.x, y: q.y }));
+    let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+    for (const q of poly) { minx = Math.min(minx, q.x); miny = Math.min(miny, q.y); maxx = Math.max(maxx, q.x); maxy = Math.max(maxy, q.y); }
+    const life = Math.min(9, 4 + d.count * 0.45) * run.stats.zoneDur;
+    zones.push({ poly, minx, miny, maxx, maxy, cx: d.x, cy: d.y, r: Math.max(maxx - minx, maxy - miny) / 2, life, max: life, tick: 0.2, col: run.car.trail[0], hi: run.car.trail[1], t: 0 });
+    if (zones.length > 4) zones.shift();
+    DD.FX.text(d.x, d.y - 24, 'ZUCKERFELD', { color: run.car.trail[1], size: 17, life: 1.1 });
+    if (inside) { // ring inside a ring: glaze combo
+      DD.FX.text(d.x, d.y - 54, 'GLASUR-KOMBO!', { color: '#ffe45c', size: 24, life: 1.3, crit: true });
+      DD.Game.healPlayer(6 + d.count);
+      run.sprinkles += d.count;
+      zones.forEach((z) => { z.life = Math.min(z.max, z.life + 2); });
+    }
+  }
+  function updateZones(dt) {
+    const run = DD.run, p = run.player;
+    for (let i = zones.length - 1; i >= 0; i--) {
+      const z = zones[i];
+      z.life -= dt; z.t += dt; z.tick -= dt;
+      if (z.life <= 0) { zones.splice(i, 1); continue; }
+      const tickNow = z.tick <= 0;
+      if (tickNow) z.tick += 0.5;
+      const dmg = (5 + run.wave * 1.6) * run.stats.loopDmg * run.stats.zoneDmg;
+      for (const e of run.enemies) {
+        if (e.dead || e.spawnT > 0) continue;
+        if (e.x < z.minx || e.x > z.maxx || e.y < z.miny || e.y > z.maxy || !inPoly(z.poly, e.x, e.y)) continue;
+        e.slowF = Math.max(e.slowF || 0, 0.5); e.slowT = Math.max(e.slowT || 0, 0.35);
+        if (tickNow) hurtEnemy(e, dmg, 0, 0, 'zone');
+      }
+      if (p.x > z.minx && p.x < z.maxx && p.y > z.miny && p.y < z.maxy && inPoly(z.poly, p.x, p.y)) {
+        DD.Game.healPlayer(2.2 * dt * run.stats.zoneHeal);
+        if (Math.random() < dt * 8) DD.FX.puff(p.x + rnd(-14, 14), p.y + rnd(-14, 14), rnd(-10, 10), rnd(-50, -20), z.hi, rnd(3, 5), 0.6, 'dot');
+      }
+    }
+  }
+  function drawZones(ctx, t) {
+    const L = DD.Light;
+    for (const z of zones) {
+      const f = Math.min(1, z.life / 1.0), born = Math.min(1, z.t / 0.25);
+      ctx.save();
+      ctx.beginPath(); z.poly.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath();
+      ctx.globalAlpha = (0.22 + 0.06 * Math.sin(t * 4 + z.t)) * f * born; ctx.fillStyle = z.col; ctx.fill();
+      ctx.clip();
+      // moving glossy stripes so the field reads as syrup
+      ctx.globalAlpha = 0.16 * f; ctx.strokeStyle = z.hi; ctx.lineWidth = 8;
+      const off = (t * 40) % 56;
+      for (let x = z.minx - (z.maxy - z.miny) + off; x < z.maxx; x += 56) { ctx.beginPath(); ctx.moveTo(x, z.maxy); ctx.lineTo(x + (z.maxy - z.miny), z.miny); ctx.stroke(); }
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath(); z.poly.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath();
+      ctx.globalAlpha = 0.85 * f; ctx.lineWidth = 3; ctx.strokeStyle = z.hi; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 30; ctx.stroke();
+      ctx.restore();
+      if (L) L.add(z.cx, z.cy, z.r * 1.15, z.hi, 0.3 * f);
+    }
+  }
+
+  // ---------------------------------------------------------------- hazards
+  function densePoint() {
+    const run = DD.run, list = run.enemies.filter((e) => !e.dead && !(e.spawnT > 0));
+    if (!list.length) return null;
+    let best = null, bn = -1;
+    for (let k = 0; k < 6; k++) {
+      const e = DD.pick(list); let n = 0;
+      for (const o of list) if (DD.dist2(e.x, e.y, o.x, o.y) < 110 * 110) n++;
+      if (n > bn) { bn = n; best = e; }
+    }
+    return { x: best.x, y: best.y };
+  }
+  function clampArena(x, y, m) { return { x: DD.clamp(x, m, DD.ARENA.w - m), y: DD.clamp(y, m, DD.ARENA.h - m) }; }
+
+  function spawnHazard(theme) {
+    const run = DD.run, p = run.player, A = DD.ARENA;
+    if (theme === 'harbor') {
+      let pt;
+      if (Math.random() < 0.5) { const a = Math.atan2(p.vy, p.vx) + rnd(-0.5, 0.5), d = rnd(110, 300); pt = clampArena(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 90); }
+      else pt = densePoint() || clampArena(p.x + rnd(-300, 300), p.y + rnd(-300, 300), 90);
+      haz.push({ k: 'crate', x: pt.x, y: pt.y, r: 74, t: 0, warn: 1.35, done: false, rot: rnd(-0.4, 0.4) });
+    } else if (theme === 'market') {
+      const horiz = Math.random() < 0.5, dir = Math.random() < 0.5 ? 1 : -1;
+      const lane = horiz ? DD.clamp(p.y + rnd(-90, 90), 80, A.h - 80) : DD.clamp(p.x + rnd(-90, 90), 80, A.w - 80);
+      haz.push({ k: 'cart', horiz, dir, lane, pos: dir > 0 ? -140 : (horiz ? A.w : A.h) + 140, t: 0, warn: 1.5, speed: 820, r: 46, hitP: false, hitE: new Set() });
+    } else {
+      const n = 1 + (run.wave > 12 ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const near = i === 0 && Math.random() < 0.6;
+        const pt = near ? clampArena(p.x + rnd(-260, 260), p.y + rnd(-260, 260), 90) : (densePoint() || clampArena(rnd(120, A.w - 120), rnd(120, A.h - 120), 90));
+        haz.push({ k: 'vent', x: pt.x, y: pt.y, r: 86, t: 0, warn: 1.5, act: 2.0, tick: 0 });
+      }
+    }
+  }
+
+  function updateHazards(dt) {
+    const run = DD.run, p = run.player, A = DD.ARENA;
+    for (let i = haz.length - 1; i >= 0; i--) {
+      const h = haz[i];
+      h.t += dt;
+      if (h.k === 'crate' || h.k === 'drop') {
+        if (!h.done && h.t >= h.warn) {
+          h.done = true;
+          const R = h.r;
+          if (DD.dist2(p.x, p.y, h.x, h.y) < (R + p.r * 0.6) ** 2) hurtPlayer(h.k === 'drop' ? waveDmg(8, 1.2) : waveDmg(20, 2.4), h.x, h.y);
+          for (const e of run.enemies) {
+            const dx = e.x - h.x, dy = e.y - h.y, d = Math.hypot(dx, dy);
+            if (d < R + e.r) hurtEnemy(e, h.k === 'drop' ? 14 + run.wave * 3 : 55 + run.wave * 9, (dx / (d || 1)) * 520, (dy / (d || 1)) * 520);
+          }
+          if (h.k === 'crate') {
+            DD.FX.ring(h.x, h.y, R * 1.6, '#ffd9a0', 0.4);
+            DD.FX.burst(h.x, h.y, { count: 16, colors: ['#c98b4a', '#8a5a34', '#ffd9a0'], speed: 330, life: 0.7, size: 6, shape: 'sprinkle', gravity: 260 });
+            DD.FX.burst(h.x, h.y, { count: 8, color: '#d8c8b0', speed: 120, life: 0.8, size: 14, shape: 'smoke' });
+            DD.FX.splat(h.x, h.y, '#2a1608', R * 0.8, 0.4);
+            DD.FX.shake(9); DD.Audio.play('explode', { vol: 0.6, pitch: 0.7 });
+            if (DD.Light) DD.Light.flash(h.x, h.y, 200, '#ffd9a0', 0.5, 0.25);
+          } else {
+            DD.FX.burst(h.x, h.y, { count: 8, colors: ['#9dff3a', '#d8ff4a'], speed: 180, life: 0.5, size: 5, shape: 'dot' });
+            DD.FX.splat(h.x, h.y, '#6bd000', h.r * 0.7, 0.35);
+          }
+        }
+        if (h.t > h.warn + 0.45) haz.splice(i, 1);
+      } else if (h.k === 'cart') {
+        if (h.t < h.warn) continue;
+        h.pos += h.dir * h.speed * dt;
+        const cx = h.horiz ? h.pos : h.lane, cy = h.horiz ? h.lane : h.pos;
+        h.cx = cx; h.cy = cy;
+        if (!h.hitP && DD.dist2(p.x, p.y, cx, cy) < (h.r + p.r * 0.7) ** 2) { h.hitP = true; hurtPlayer(waveDmg(16, 1.8), cx, cy); }
+        for (const e of run.enemies) {
+          if (e.dead || h.hitE.has(e)) continue;
+          if (DD.dist2(e.x, e.y, cx, cy) < (h.r + e.r) ** 2) {
+            h.hitE.add(e);
+            hurtEnemy(e, 45 + run.wave * 8, h.horiz ? h.dir * 700 : 0, h.horiz ? 0 : h.dir * 700);
+            DD.FX.burst(e.x, e.y, { count: 6, color: '#fff', speed: 260, life: 0.3, size: 5, shape: 'star' });
+          }
+        }
+        if (Math.random() < dt * 40) DD.FX.puff(cx - (h.horiz ? h.dir * 30 : 0), cy - (h.horiz ? 0 : h.dir * 30), 0, 0, '#ffd1e6', rnd(4, 7), 0.4, 'dot');
+        if ((h.dir > 0 && h.pos > (h.horiz ? A.w : A.h) + 200) || (h.dir < 0 && h.pos < -200)) haz.splice(i, 1);
+      } else if (h.k === 'vent') {
+        if (h.t > h.warn + h.act) { haz.splice(i, 1); continue; }
+        if (h.t >= h.warn) {
+          h.tick -= dt;
+          if (h.tick <= 0) {
+            h.tick += 0.5;
+            if (DD.dist2(p.x, p.y, h.x, h.y) < (h.r + p.r * 0.5) ** 2) hurtPlayer(waveDmg(8, 1.1), h.x, h.y);
+            for (const e of run.enemies) if (DD.dist2(e.x, e.y, h.x, h.y) < (h.r + e.r) ** 2) hurtEnemy(e, 12 + run.wave * 3, 0, 0);
+          }
+          if (Math.random() < dt * 20) DD.FX.puff(h.x + rnd(-h.r * 0.6, h.r * 0.6), h.y + rnd(-h.r * 0.5, h.r * 0.5), 0, rnd(-90, -40), '#9dff3a', rnd(4, 8), 0.7, 'dot');
+        }
+      }
+    }
+  }
+
+  const warnCol = (a) => 'rgba(255,60,90,' + a + ')';
+  function drawCrate(ctx, x, y, s, rot) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = '#2a1608'; ctx.fillRect(-s / 2 - 4, -s / 2 - 4, s + 8, s + 8);
+    ctx.fillStyle = '#b8803f'; ctx.fillRect(-s / 2, -s / 2, s, s);
+    ctx.fillStyle = '#8a5a34'; for (let i = 0; i < 4; i++) ctx.fillRect(-s / 2, -s / 2 + (i * s) / 4 + s / 8, s, 5);
+    ctx.strokeStyle = '#4a2c12'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-s / 2 + 4, -s / 2 + 4); ctx.lineTo(s / 2 - 4, s / 2 - 4); ctx.moveTo(s / 2 - 4, -s / 2 + 4); ctx.lineTo(-s / 2 + 4, s / 2 - 4); ctx.stroke();
+    ctx.fillStyle = '#ffd34a'; ctx.font = '900 ' + Math.round(s * 0.26) + 'px "Arial Rounded MT Bold",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('SAUER', 0, 0);
+    ctx.restore();
+  }
+  function drawCart(ctx, x, y, h, t) {
+    ctx.save(); ctx.translate(x, y); if (!h.horiz) ctx.rotate(Math.PI / 2); if (h.dir < 0) ctx.scale(-1, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(4, 10, 54, 30, 0, 0, TAU); ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = '#210f33'; ctx.fillStyle = '#ff5fa2';
+    ctx.beginPath(); ctx.moveTo(-44, -28); ctx.lineTo(44, -34); ctx.lineTo(36, 30); ctx.lineTo(-36, 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
+    for (let i = -24; i <= 24; i += 12) { ctx.beginPath(); ctx.moveTo(i, -28); ctx.lineTo(i * 0.85, 28); ctx.stroke(); }
+    ctx.strokeStyle = '#210f33'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-44, -28); ctx.lineTo(-62, -44); ctx.stroke();
+    ctx.fillStyle = '#ffd34a'; for (const wx of [-26, 26]) { ctx.beginPath(); ctx.arc(wx, 34, 9, 0, TAU); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = '#ffd1e6'; ctx.beginPath(); ctx.arc(0, -4, 14, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff5fa2'; ctx.beginPath(); ctx.arc(0, -4, 5, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHazards(ctx, t, layer) {
+    const A = DD.ARENA, L = DD.Light;
+    for (const h of haz) {
+      if (h.k === 'crate' || h.k === 'drop') {
+        const k = Math.min(1, h.t / h.warn);
+        if (layer === 'under') {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 16);
+          ctx.save();
+          ctx.globalAlpha = 0.18 + 0.25 * k; ctx.fillStyle = h.k === 'drop' ? 'rgba(150,255,60,1)' : warnCol(1);
+          ctx.beginPath(); ctx.arc(h.x, h.y, h.r * (0.35 + 0.65 * k), 0, TAU); ctx.fill();
+          ctx.globalAlpha = 0.6 + 0.4 * pulse; ctx.lineWidth = 4; ctx.strokeStyle = h.k === 'drop' ? '#d8ff4a' : '#ff3a5c'; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 40;
+          ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.stroke();
+          ctx.restore();
+          if (h.done && h.k === 'crate') { drawCrate(ctx, h.x, h.y, 90 * Math.max(0, 1 - (h.t - h.warn) / 0.45), h.rot); }
+        } else if (!h.done && h.k === 'crate') {
+          const lead = 0.4, rem = h.warn - h.t;
+          if (rem < lead) {
+            const f = Math.max(0, rem / lead), alt = f * f * 700;
+            ctx.save(); ctx.globalAlpha = 1 - f * 0.4;
+            drawCrate(ctx, h.x, h.y - alt, 90 * (1 + f * 0.5), h.rot + f * 1.4);
+            ctx.restore();
+          }
+        } else if (!h.done && h.k === 'drop') {
+          const lead = 0.3, rem = h.warn - h.t;
+          if (rem < lead) { const f = rem / lead; ctx.fillStyle = '#9dff3a'; ctx.beginPath(); ctx.ellipse(h.x, h.y - f * 420, 9, 16, 0, 0, TAU); ctx.fill(); }
+        }
+      } else if (h.k === 'cart') {
+        if (layer === 'under' && h.t < h.warn) {
+          const k = h.t / h.warn, pulse = 0.5 + 0.5 * Math.sin(t * 18);
+          ctx.save(); ctx.globalAlpha = (0.14 + 0.2 * k) * (0.6 + 0.4 * pulse); ctx.fillStyle = '#ff3a5c';
+          if (h.horiz) ctx.fillRect(0, h.lane - h.r, A.w, h.r * 2); else ctx.fillRect(h.lane - h.r, 0, h.r * 2, A.h);
+          ctx.globalAlpha = 0.9; ctx.fillStyle = '#ff9aa8'; ctx.font = '900 40px "Arial Rounded MT Bold",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const n = 8;
+          for (let i = 0; i < n; i++) {
+            const f = (i + 0.5) / n, off = ((t * 2.5) % 1) / n;
+            const px = h.horiz ? (h.dir > 0 ? f - off + 1 / n : 1 - f + off - 1 / n) * A.w : h.lane, py = h.horiz ? h.lane : (h.dir > 0 ? f - off + 1 / n : 1 - f + off - 1 / n) * A.h;
+            ctx.fillText(h.horiz ? (h.dir > 0 ? '»' : '«') : (h.dir > 0 ? '⌄' : '⌃'), px, py);
+          }
+          ctx.restore();
+        }
+        if (layer === 'over' && h.t >= h.warn && h.cx !== undefined) { drawCart(ctx, h.cx, h.cy, h, t); }
+      } else if (h.k === 'vent' && layer === 'under') {
+        const act = h.t >= h.warn, k = act ? 1 : h.t / h.warn, pulse = 0.5 + 0.5 * Math.sin(t * (act ? 10 : 18));
+        ctx.save();
+        ctx.globalAlpha = act ? 0.55 + 0.15 * pulse : 0.15 + 0.2 * k; ctx.fillStyle = act ? '#7dff2a' : '#4a8a1a';
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r * (act ? 1 : 0.4 + 0.6 * k), 0, TAU); ctx.fill();
+        ctx.globalAlpha = 0.85; ctx.lineWidth = 4; ctx.strokeStyle = act ? '#eaffb0' : '#d8ff4a'; if (!act) { ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 30; }
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = '#eaffb0'; ctx.globalAlpha = 0.7;
+        for (let i = 0; i < 5; i++) { const a = i * 1.7 + t * 1.3, rr = (0.25 + 0.5 * ((i * 0.37 + t * 0.4) % 1)) * h.r; ctx.beginPath(); ctx.arc(h.x + Math.cos(a) * rr, h.y + Math.sin(a) * rr * 0.8, 3 + (i % 3), 0, TAU); ctx.fill(); }
+        ctx.restore();
+        if (L && act) L.add(h.x, h.y, h.r * 2.2, '#9dff3a', 0.55);
+      }
+      if (L && layer === 'under') {
+        if (h.k === 'crate' || h.k === 'drop') L.add(h.x, h.y, h.r * 1.5, h.k === 'drop' ? '#9dff3a' : '#ff4060', 0.3 * Math.min(1, h.t / h.warn));
+        else if (h.k === 'cart' && h.cx !== undefined && h.t >= h.warn) L.add(h.cx, h.cy, 150, '#ffd34a', 0.55);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- public API
+  DD.Twist = {
+    get mod() { return mod; },
+    get zones() { return zones; },
+    spawn(theme) { spawnHazard(theme); },
+    reset() { zones = []; haz = []; mod = null; lastMod = null; contract = null; if (DD.run) DD.run.mod = null; refreshHud(); },
+    // called by the game at the start of every wave; returns a banner subtitle or null
+    startWave(wave, theme, bossWave) {
+      const run = DD.run;
+      zones = []; haz = []; mod = null; contract = null; waveHits = 0; loopTimes = [];
+      hazT = rnd(3.5, 6); rainT = 1.5; clock = 0;
+      const diff = run.difficulty;
+      if (wave >= 2 && !bossWave && Math.random() < (diff >= 3 ? 1 : diff === 2 ? 0.9 : diff === 1 ? 0.7 : 0.45)) {
+        const pool = MODS.filter((m) => m.id !== lastMod && !(m.id === 'elite' && wave < 4));
+        mod = DD.pick(pool); lastMod = mod.id;
+      }
+      run.mod = mod;
+      if (wave >= 2 && !bossWave) contract = pickContract(wave);
+      if (chipMod) { chipMod.dataset.k = ''; chipCt.dataset.k = ''; }
+      refreshHud();
+      return mod ? mod.name + ' – ' + mod.desc : null;
+    },
+    update(dt) {
+      const run = DD.run;
+      if (!run || DD.Game.state !== 'playing') return;
+      clock += dt;
+      updateZones(dt);
+      updateHazards(dt);
+      const theme = run.wave <= 5 ? 'harbor' : run.wave <= 10 ? 'market' : 'castle';
+      if (run.wave >= 2 && run.waveTime < run.waveDuration - 3 || run.boss) {
+        hazT -= dt;
+        if (hazT <= 0) {
+          spawnHazard(theme);
+          hazT = Math.max(3.2, rnd(5.5, 8.5) - run.wave * 0.18) * (run.boss ? 1.4 : 1);
+        }
+      }
+      if (mod && mod.rain) {
+        rainT -= dt;
+        if (rainT <= 0) {
+          rainT = Math.max(0.35, 0.9 - run.wave * 0.03);
+          const p = run.player, a = rnd(0, TAU), d = Math.random() < 0.45 ? rnd(0, 60) : rnd(80, 380);
+          const pt = clampArena(p.x + Math.cos(a) * d + p.vx * 0.5, p.y + Math.sin(a) * d + p.vy * 0.5, 50);
+          haz.push({ k: 'drop', x: pt.x, y: pt.y, r: 52, t: 0, warn: 0.95, done: false });
+        }
+      }
+      if (contract && contract.id === 'clean') { /* resolved at wave end */ }
+      if (contract && contract.id === 'kills') { /* progress is event driven */ }
+      refreshHud();
+    },
+    drawGround(ctx, t) { drawZones(ctx, t); drawHazards(ctx, t, 'under'); },
+    drawOver(ctx, t) { drawHazards(ctx, t, 'over'); },
+    frame() { if (hud) { const show = DD.run && (DD.Game.state === 'playing' || DD.Game.state === 'waveend') && (mod || contract); if ((hud.style.display !== 'none') !== !!show) hud.style.display = show ? 'flex' : 'none'; } }
+  };
+
+  // ---------------------------------------------------------------- events
+  DD.on('runStart', () => { buildHud(); DD.Twist.reset(); });
+  DD.on('loop', (d) => {
+    if (!DD.run) return;
+    addZone(d);
+    if (d.count >= 1) {
+      if (contract && contract.id === 'ring') { const need = contract.goal; if (d.count >= need) progress('ring', 1); }
+      if (contract && contract.id === 'combo' && d.count >= 1) {
+        loopTimes.push(clock); loopTimes = loopTimes.filter((x) => clock - x <= 6);
+        if (loopTimes.length >= 2) { contract.n = 2; complete(); } else if (contract.state === 'open') contract.n = 1;
+      }
+    }
+  });
+  DD.on('kill', (d) => {
+    if (!contract) return;
+    const src = d.info && d.info.source;
+    if (contract.id === 'kills') progress('kills', 1);
+    else if (contract.id === 'zone' && src === 'zone') progress('zone', 1);
+    else if (contract.id === 'ram' && src === 'ram') progress('ram', 1);
+  });
+  DD.on('hurt', () => { waveHits++; if (contract && contract.id === 'clean' && contract.state === 'open') { contract.state = 'fail'; refreshHud(); } });
+  DD.on('waveEnd', () => {
+    if (contract && contract.id === 'clean' && contract.state === 'open' && waveHits === 0) complete();
+    zones = []; haz = [];
+  });
+})();
+
+</script>
+  <script>
+/* DONUT DRIFT — story voice: speech toasts with portraits (prologue, driver quips, boss taunts and defeats). Non-blocking. */
+(function () {
+  'use strict';
+  const DD = window.DD;
+
+  const QUIPS = {
+    rosa: ['Frisch gebacken!', 'Das war ein Loch in eins!', 'Wer hat Hunger?', 'Zucker für alle!'],
+    blitz: ['Pole Position!', 'Zu langsam, Gemüse!', 'Boxenstopp? Nie!', 'Ich fahre Rekord.'],
+    panzer: ['Teig schlägt Säure.', 'Aus dem Weg!', 'Das gibt Dellen.', 'Hefe kennt keine Gnade.'],
+    vespa: ['Zu meiner Zeit gab es das nicht!', 'Gut gerührt!', 'Oma weiss, wie es geht.', 'Nimm das, Zitrönchen!'],
+    glace: ['Eiskalt serviert.', 'Das war ein Volltreffer.', 'Abkühlung gefällig?', 'Mit Streuseln, bitte!']
+  };
+  const DEFEAT = {
+    boss_don: ['Don Limone', '«Das… war nur… die erste Frucht… Der König wird euch pressen!»'],
+    boss_pizza: ['Der Pizza-Panzer', '«Ich… schmelze… Der Käse… war nicht gedacht… für das!»'],
+    boss_king: ['Der Saure König', '«Unmöglich! Eine Bäckerin… hat… mich… geschlagen?!»']
+  };
+  const PROLOG = [
+    ['driver', 'Das Sauer-Syndikat hat die Donut-Werkstatt dichtgemacht. Dreimal die Stadt, dreimal Säure!'],
+    ['driver', 'Meine Regeln: Fahr im Kreis, schliess den Ring, bring alle zum Schmelzen. Los geht\'s!']
+  ];
+
+  let box = null, face = null, nameEl = null, textEl = null, queue = [], active = null, hideT = 0, quipAt = -99, clockT = 0;
+
+  function build() {
+    if (box || !document.body || !document.head || !document.head.appendChild) return;
+    const st = document.createElement('style');
+    st.textContent = `
+      #dd-story { position: fixed; left: 50%; bottom: 118px; transform: translate(-50%, 30px); opacity: 0; z-index: 14; display: flex; gap: 12px; align-items: center; width: min(520px, 92vw);
+        padding: 10px 16px 10px 10px; border-radius: 18px; background: rgba(28,12,50,.92); border: 4px solid #ff8bd1; box-shadow: 0 5px 0 rgba(0,0,0,.4); pointer-events: none;
+        transition: transform .35s cubic-bezier(.2,1.5,.4,1), opacity .25s; font: 700 15px/1.3 "Arial Rounded MT Bold","Segoe UI Black",system-ui,sans-serif; color: #fff; }
+      #dd-story.on { transform: translate(-50%, 0); opacity: 1; }
+      #dd-story canvas { width: 72px; height: 72px; flex: none; border-radius: 12px; background: rgba(255,255,255,.1); border: 3px solid #210f33; }
+      #dd-story b { display: block; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #ffd93d; margin-bottom: 2px; }
+      body.tc-on #dd-story { bottom: 80px; }`;
+    document.head.appendChild(st);
+    box = document.createElement('div'); box.id = 'dd-story';
+    face = document.createElement('div');
+    const col = document.createElement('div');
+    nameEl = document.createElement('b'); textEl = document.createElement('span');
+    col.appendChild(nameEl); col.appendChild(textEl);
+    box.appendChild(face); box.appendChild(col);
+    document.body.appendChild(box);
+  }
+
+  function portrait(who) {
+    const c = document.createElement('canvas'); c.width = c.height = 144;
+    try {
+      let src = null;
+      if (who && who.type) src = DD.Art.enemyPortrait(who.type, 144);
+      else if (who && who.car) src = DD.Art.carPortrait(who.car, 144, 144);
+      if (src) c.getContext('2d').drawImage(src, 0, 0, 144, 144);
+    } catch (e) { /* no portrait: the box still works */ }
+    return c;
+  }
+
+  function next() {
+    if (active || !queue.length || !box) return;
+    active = queue.shift();
+    nameEl.textContent = active.name; textEl.textContent = active.text;
+    box.style.borderColor = active.color || '#ff8bd1';
+    face.innerHTML = ''; face.appendChild(portrait(active.who));
+    box.classList.add('on');
+    hideT = active.secs;
+  }
+
+  DD.Story = {
+    say(name, text, who, secs, color) {
+      build();
+      if (!box) return;
+      if (queue.length > 3) queue.shift();
+      queue.push({ name, text, who, secs: secs || 4.2, color });
+      next();
+    },
+    hide() { queue.length = 0; active = null; if (box) box.classList.remove('on'); },
+    update(dt) {
+      clockT += dt;
+      if (!active) { next(); return; }
+      hideT -= dt;
+      if (hideT <= 0) { box.classList.remove('on'); active = null; hideT = 0; setTimeout(next, 450); }
+    }
+  };
+
+  const driverName = () => { const r = DD.run; return r ? r.car.driver : 'Fahrerin'; };
+  const me = () => ({ car: DD.run.car.id });
+
+  DD.on('waveStart', (d) => {
+    if (!DD.run) return;
+    DD.Story.hide();
+    if (d.wave === 1 && !DD.save.seenPrologue) {
+      DD.save.seenPrologue = true; DD.persist();
+      PROLOG.forEach((l, i) => setTimeout(() => { if (DD.run && DD.run.wave === 1) DD.Story.say(driverName(), l[1], me(), 5.2, DD.run.car.color); }, 600 + i * 5600));
+    }
+  });
+  DD.on('waveEnd', (d) => {
+    if (!DD.run || d.wave % 5) return;
+    const id = ['boss_don', 'boss_pizza', 'boss_king'][(d.wave / 5 - 1) % 3], l = DEFEAT[id];
+    if (l && d.wave < DD.FINAL_WAVE) DD.Story.say(l[0], l[1], { type: id }, 4.4, '#9dff3a');
+  });
+  DD.on('loop', (d) => {
+    if (!DD.run || d.count < 6 || DD.run.time - quipAt < 22) return;
+    quipAt = DD.run.time;
+    DD.Story.say(driverName(), '«' + DD.pick(QUIPS[DD.run.car.id] || QUIPS.rosa) + '»', me(), 2.6, DD.run.car.color);
+  });
+  DD.on('runStart', () => { quipAt = -99; if (DD.Story) DD.Story.hide(); });
+})();
+
+</script>
+  <script>
 /* DONUT DRIFT — audio: procedural WebAudio SFX, engine loop and an original electro-swing soundtrack. */
 (function () {
   'use strict';
@@ -5915,6 +6581,12 @@
     const sound = count >= 8 ? 'loop_mega' : count >= 4 ? 'loop_big' : 'loop_close';
     DD.Audio.play(sound, { vol: count ? 1 : 0.35 }); // no pitch bend: the three tiers stay in key with the music
     DD.FX.ring(cx, cy, Math.sqrt(area(poly) / Math.PI) * 1.25, colors[1], 0.45);
+    // the closed ring lights up: glow inside, second shock ring, sparkles running along the glaze
+    const rr = Math.sqrt(area(poly) / Math.PI);
+    if (DD.Light && DD.Light.flash) DD.Light.flash(cx, cy, rr * 1.8, colors[1], 0.45, 0.4);
+    DD.FX.ring(cx, cy, rr * 0.7, '#ffffff', 0.3);
+    const stepP = Math.max(1, Math.floor(poly.length / 14));
+    for (let k = 0; k < poly.length; k += stepP) DD.FX.burst(poly[k].x, poly[k].y, { count: 2, colors: ['#ffffff', colors[0], colors[1]], speed: 120, life: 0.55, size: 5, shape: 'star' });
     if (count) { DD.FX.shake(3 + Math.min(13, count * 1.3)); DD.FX.hitstop(Math.min(0.11, 0.03 + count * 0.008)); }
     if (count >= 3) DD.UI.combo(count, mult);
     if (count >= 8) { DD.FX.slowmo(0.35, 0.45); DD.FX.flash(colors[1], 0.28); }
@@ -6041,9 +6713,12 @@
       if (n > 1) {
         // taper the oldest part: draw in chunks of growing width
         const chunks = 6;
-        const passes = [[w + 14, main, 0.2], [w + 5, '#210f33', 1], [w, main, 1], [w * 0.34, light, 0.95]];
-        for (const [width, color, alpha] of passes) {
+        // glossy glaze: soft drop shadow, body, lit core, then a specular streak shifted toward the light
+        const passes = [[w + 14, main, 0.2, 0, 0], [w + 5, '#210f33', 1, 0, 0], [w, main, 1, 0, 0], [w * 0.34, light, 0.95, 0, 0],
+          [w * 0.16, '#ffffff', 0.7, -w * 0.2, -w * 0.24]];
+        for (const [width, color, alpha, ox, oy] of passes) {
           ctx.strokeStyle = color; ctx.globalAlpha = alpha;
+          ctx.save(); ctx.translate(ox, oy);
           for (let c = 0; c < chunks; c++) {
             const a = Math.floor((c * (n - 1)) / chunks), b = Math.floor(((c + 1) * (n - 1)) / chunks);
             if (b <= a) continue;
@@ -6053,6 +6728,7 @@
             for (let i = a + 1; i <= b; i++) ctx.lineTo(pts[i].x, pts[i].y);
             ctx.stroke();
           }
+          ctx.restore();
         }
         ctx.globalAlpha = 1;
         for (let i = 3; i < n - 1; i++) {
@@ -6118,7 +6794,7 @@
       const run = DD.run, p = run.player, s = run.stats;
       p.invuln = Math.max(0, p.invuln - dt);
       p.flash = Math.max(0, p.flash - dt * 5);
-      if (s.regen > 0 && p.hp > 0) p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
+      if (s.regen > 0 && p.hp > 0 && !(run.mod && run.mod.noregen)) p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
 
       const mag = Math.min(1, Math.hypot(dir.x, dir.y));
       const speed = Math.hypot(p.vx, p.vy);
@@ -6140,7 +6816,7 @@
       let target = BASE_SPEED * s.speed * mag * (p.drifting ? 0.93 : 1);
       if (boosting) target = BASE_SPEED * s.speed * (1.45 + 0.28 * s.boost);
       fwd = DD.damp(fwd, target, boosting ? 9 : mag > 0.1 ? 4.5 : 3.2, dt);
-      lat *= Math.exp(-(p.drifting ? 2.6 : 9.5) * s.grip * dt);
+      lat *= Math.exp(-(p.drifting ? 2.6 : 9.5) * s.grip * (run.mod && run.mod.slide ? 0.28 : 1) * dt);
       p.vx = fx * fwd - fy * lat;
       p.vy = fy * fwd + fx * lat;
       p.x += p.vx * dt; p.y += p.vy * dt;
@@ -6285,7 +6961,7 @@
   function valMul(w) { return 1 + 0.06 * Math.max(0, w - 1); }
   function waveDur(w) { return w <= 15 ? Math.round(25 + (w - 1) * 30 / 14) : 55; }
   function spawnRate(w) { const n = Math.max(0, w - 1); return 0.9 + 0.27 * n + 0.026 * n * n; }
-  function eliteChance(w) { return w < 6 ? 0 : w <= 15 ? 0.05 + 0.012 * (w - 6) : Math.min(0.4, 0.16 + 0.012 * (w - 15)); }
+  function eliteChance(w) { return ((DD.run && DD.run.mod && DD.run.mod.elite) || 0) + (w < 6 ? 0 : w <= 15 ? 0.05 + 0.012 * (w - 6) : Math.min(0.4, 0.16 + 0.012 * (w - 15))); }
   function bossFor(w) {
     if (w === 5) return 'boss_don';
     if (w === 10) return 'boss_pizza';
@@ -6625,6 +7301,10 @@
     fx('burst', e.x, e.y, { colors: [e.color, '#ffffff'], count: Math.round(10 + 6 * s), speed: 220 + 40 * s, life: 0.55, size: 4 + s, shape: 'dot' });
     fx('burst', e.x, e.y, { color: e.color, count: 5, speed: 160, life: 0.7, size: 5, shape: 'sprinkle', gravity: 300 });
     fx('splat', e.x, e.y, e.color, e.r * 1.2);
+    // pop: quick white shock ring, star sparkles and a flash of light
+    fx('ring', e.x, e.y, e.r * 1.8, '#ffffff', 0.2);
+    fx('burst', e.x, e.y, { colors: ['#ffffff', '#ffe45c', e.color], count: 4 + Math.round(s * 2), speed: 260, life: 0.45, size: 6, shape: 'star' });
+    if (DD.Light && DD.Light.flash) DD.Light.flash(e.x, e.y, e.r * 3.2, e.color, 0.3, 0.22);
     if (big) fx('explosion', e.x, e.y, e.r * 2, e.color);
   }
 
@@ -6802,7 +7482,7 @@
   }
 
   // ---------- movement helpers ----------
-  function spd(e) { return e.speed * (e.slowT > 0 ? 1 - e.slowF * (e.boss ? 0.35 : 1) : 1); }
+  function spd(e) { return e.speed * ((DD.run && DD.run.mod && DD.run.mod.speed) || 1) * (e.slowT > 0 ? 1 - e.slowF * (e.boss ? 0.35 : 1) : 1); }
   function steer(e, vx, vy, dt, accel) { const k = 1 - Math.exp(-accel * dt); e.vx += (vx - e.vx) * k; e.vy += (vy - e.vy) * k; }
   function go(e, mx, my, speed, dt, accel) {
     const m = Math.hypot(mx, my);
@@ -8847,6 +9527,9 @@
   item('pflaster', 'Karamell-Pflaster', 'wrench', 1, 18, { regen: 0.6, fireRate: -0.04 });
   item('backpulver', 'Verdächtiges Backpulver', 'bomb', 1, 17, { explosion: 0.16, loopDmg: 0.04, range: -0.05 });
 
+  item('sirupkanne', 'Ahornsirup-Kanne', 'sugar', 1, 17, { zoneDur: 0.35, trailLen: 30 });
+  item('goldfeder', 'Goldene Schreibfeder', 'feather', 1, 17, { bounty: 0.4, luck: 3 });
+
   // ---------- uncommon ----------
   item('brausepulver', 'Brausepulver-Turbo', 'turbo', 2, 28, { boost: 0.35, speed: 0.06, grip: -0.09 });
   item('knallbonbon', 'Knallbonbon-Ladung', 'bomb', 2, 32, { explosion: 0.1 },
@@ -8870,6 +9553,9 @@
   item('driftorden', 'Schleuder-Orden', 'target', 2, 30, { grip: 0.06 },
     { max: 3, desc: 'Während du driftest: +25% Waffenschaden.' });
 
+  item('karamellkessel', 'Karamell-Kessel', 'fire', 2, 30, { zoneDmg: 0.8, weaponDmg: -0.04 });
+  item('auftragsbuch', 'Das Auftragsbuch', 'star', 2, 28, { bounty: 0.6, luck: 4 });
+
   // ---------- rare ----------
   item('flambierer', 'Flambierbrenner', 'fire', 3, 44, { trailBurn: 3 },
     { max: 3, desc: 'Ringe hinterlassen 3 s lang brennenden Boden.' });
@@ -8892,7 +9578,11 @@
   item('zuckerschock', 'Notfall-Zuckerschock', 'battery', 3, 45, { regen: 0.3 },
     { max: 1, desc: 'Einmal pro Welle: Fällst du unter 35% Leben, heilst du sofort 30%.' });
 
+  item('doppelglasur', 'Doppelte Glasur', 'donut', 3, 44, { zoneDur: 0.5, zoneDmg: 0.5, loopDmg: 0.08 });
+  item('heilquelle', 'Süsse Heilquelle', 'heart', 3, 42, { zoneHeal: 2.5, regen: 0.2 });
+
   // ---------- legendary ----------
+  item('kandiskrone', 'Kandiskrone', 'crown', 4, 62, { zoneDur: 1, zoneDmg: 1, bounty: 0.8, maxHp: -20 }, { max: 1 });
   item('backkrone', 'Krone der Backstube', 'crown', 4, 68,
     { weaponDmg: 0.2, loopDmg: 0.2, fireRate: 0.1, luck: 10, grip: -0.1 }, { max: 1 });
   item('baeckerdutzend', 'Bäckerdutzend', 'crown', 4, 62, { trailLen: 140 },
@@ -10350,7 +11040,8 @@
         stat('crown', 'Beste Welle', s.bestWave),
         stat('skull', 'Gegner besiegt', s.totalKills),
         stat('ring', 'Grösster Ring', s.bestLoop),
-        stat('star', 'Siege', s.wins)),
+        stat('star', 'Siege', s.wins),
+        stat('donut', 'Aufträge', s.contracts || 0)),
       h('div.dd-hint', DD.Touch && DD.Touch.enabled ? 'Tippen zum Wählen · Gespielt wird im Querformat' : 'Pfeile / WASD: wählen · Enter: bestätigen · Esc: zurück · Gamepad bereit')
     ]);
   }
@@ -10381,9 +11072,9 @@
             h('p', 'Am Handy: ', h('em', 'DRIFT-Knopf'), ' oder zweiter Finger.')),
           step('3', 'Ringe schliessen',
             h('p', 'Kreuze deine eigene Zuckerspur: Der Ring schliesst sich und ', h('em', 'bäckt alle Gegner darin'),
-              '. Je mehr Gegner im Ring, desto mehr Schaden!')),
+              '. Je mehr Gegner im Ring, desto mehr Schaden! Der Ring bleibt als Zuckerfeld liegen: es bremst Gegner und heilt dich.')),
           step('4', 'Überleben und aufrüsten',
-            h('p', 'Deine Waffen schiessen von selbst. Zwischen den Wellen: Level-Ups und Garage. 15 Wellen, Bosse in Welle 5, 10 und 15.'))),
+            h('p', 'Waffen schiessen von selbst. Jede Welle bringt eine Mutation, Gefahren (Kisten, Wagen, Säure) und einen Auftrag mit Prämie. 15 Wellen, Bosse in 5, 10 und 15.'))),
         h('div.dd-demobox',
           cv, caption,
           h('div.dd-tips',
@@ -10594,12 +11285,23 @@
     });
     toggle._adjust = (d) => { st().numbers = d > 0; apply(); paintSw(); sfx('click'); };
     paintSw();
+    // picture quality: automatic drops the glow effects on slow machines
+    const FX_MODES = ['auto', 'high', 'low'], FX_NAMES = { auto: 'Automatisch', high: 'Hoch', low: 'Niedrig' };
+    const fxOut = h('output');
+    const fxMode = () => (FX_MODES.includes(st().fx) ? st().fx : 'auto');
+    const setFx = (i) => { st().fx = FX_MODES[(i + FX_MODES.length) % FX_MODES.length]; apply(); fxOut.textContent = FX_NAMES[fxMode()]; };
+    const quality = navify(h('div.dd-setting', { role: 'group' }, icon('star', 34), h('span.dd-setname', 'Grafikeffekte'), h('span'), fxOut), {
+      fid: 's-fx', act: () => setFx(FX_MODES.indexOf(fxMode()) + 1)
+    });
+    quality._adjust = (d) => { setFx(FX_MODES.indexOf(fxMode()) + d); sfx('click'); };
+    fxOut.textContent = FX_NAMES[fxMode()];
     return h('div.dd-panel.dd-settings',
       h('h1.dd-heading', 'Einstellungen'),
       slider('sfx', 'Geräusche', 'horn', 0.8, 'click'),
       slider('music', 'Musik', 'star', 0.6),
       slider('shake', 'Bildschirmwackeln', 'bomb', 1),
       toggle,
+      quality,
       h('div.dd-row.center',
         btn('Zurück', { cls: 'pink', fid: 's-back', def: true, act: onBack }),
         allowReset ? btn('Fortschritt löschen', {
@@ -11124,6 +11826,7 @@
       ['ring', 'Grösster Ring', fmt(s.bestLoop)],
       ['target', 'Schaden', fmt(s.damage)],
       ['star', 'Level', fmt(s.level)],
+      ['donut', 'Aufträge erfüllt', fmt(s.contracts || 0)],
       ['clock', 'Fahrzeit', fmtTime(s.time)]
     ].map((r, i) => row(r[0], r[1], r[2], i));
     const carId = carIdOf(s.car) || (run.car && run.car.id) || 'rosa';
@@ -11458,7 +12161,7 @@
     if (enabled) return;
     enabled = true;
     document.body.classList.add('tc-on');
-    DD.VIEW_H = 580; // closer camera on small screens
+    DD.VIEW_H = 555; // closer camera on small screens
     DD.Game.resize();
   }
   function releaseStick() {
@@ -11551,6 +12254,295 @@
 
 </script>
   <script>
+/* DONUT DRIFT — lighting (2D lightmap + glow) and post effects (WebGL: bloom, grading, ripples). */
+(function () {
+  'use strict';
+  const DD = window.DD;
+  const TAU = Math.PI * 2;
+  const MAX_LIGHTS = 420, MAP_DIV = 4, MAX_WAVES = 4;
+
+  // ====================================================================== lights
+  const lights = [], cones = [], flashes = [];
+  const sprites = new Map(), coneSprites = new Map();
+  let map = null, mctx = null;
+
+  function glowSprite(color) {
+    let c = sprites.get(color);
+    if (c) return c;
+    c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, color); g.addColorStop(0.25, color + 'c0'); g.addColorStop(0.6, color + '40'); g.addColorStop(1, color + '00');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    if (sprites.size > 80) sprites.clear();
+    sprites.set(color, c);
+    return c;
+  }
+  function coneSprite(color) {
+    let c = coneSprites.get(color);
+    if (c) return c;
+    c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const x = c.getContext('2d');
+    // several nested wedges give soft edges without any blur filter
+    for (let i = 5; i >= 1; i--) {
+      const g = x.createLinearGradient(0, 0, 256, 0);
+      g.addColorStop(0, color + '55'); g.addColorStop(0.45, color + '30'); g.addColorStop(1, color + '00');
+      x.fillStyle = g;
+      x.beginPath(); x.moveTo(0, 64 - i * 1.6); x.lineTo(256, 64 - i * 12.6); x.quadraticCurveTo(270, 64, 256, 64 + i * 12.6); x.lineTo(0, 64 + i * 1.6); x.closePath(); x.fill();
+    }
+    coneSprites.set(color, c);
+    return c;
+  }
+  const visible = (l, view) => l.x + l.r > view.x && l.x - l.r < view.x + view.w && l.y + l.r > view.y && l.y - l.r < view.y + view.h;
+
+  DD.Light = {
+    add(x, y, r, color = '#ffffff', i = 0.5) { if (lights.length < MAX_LIGHTS && r > 0 && i > 0) lights.push({ x, y, r, color, i: Math.min(1, i) }); },
+    cone(x, y, angle, len, spread = 1, color = '#fff2c4', i = 0.7) { if (cones.length < 24) cones.push({ x, y, angle, len, spread, color, i: Math.min(1, i), r: len }); },
+    flash(x, y, r, color = '#ffffff', i = 0.8, life = 0.3) { if (flashes.length > 40) flashes.shift(); flashes.push({ x, y, r, color, i, life, max: life }); },
+    begin() { lights.length = 0; cones.length = 0; },
+    reset() { lights.length = cones.length = flashes.length = 0; },
+    update(dt) { for (let k = flashes.length - 1; k >= 0; k--) { flashes[k].life -= dt; if (flashes[k].life <= 0) flashes.splice(k, 1); } },
+    // darkness with pools of light, multiplied over everything drawn so far (the floor)
+    applyGround(ctx, view, ambient) {
+      const cw = ctx.canvas.width, ch = ctx.canvas.height;
+      const w = Math.ceil(cw / MAP_DIV), h = Math.ceil(ch / MAP_DIV);
+      if (!map) { map = document.createElement('canvas'); mctx = map.getContext('2d'); }
+      if (map.width !== w || map.height !== h) { map.width = w; map.height = h; }
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.globalCompositeOperation = 'source-over'; mctx.globalAlpha = 1;
+      mctx.fillStyle = ambient; mctx.fillRect(0, 0, w, h);
+      const k = w / view.w;
+      mctx.setTransform(k, 0, 0, h / view.h, -view.x * k, -view.y * (h / view.h));
+      mctx.globalCompositeOperation = 'lighter';
+      for (const l of lights) { if (!visible(l, view)) continue; mctx.globalAlpha = l.i; mctx.drawImage(glowSprite(l.color), l.x - l.r, l.y - l.r, l.r * 2, l.r * 2); }
+      for (const l of flashes) { if (!visible(l, view)) continue; mctx.globalAlpha = Math.min(1, l.i * (l.life / l.max)); mctx.drawImage(glowSprite(l.color), l.x - l.r, l.y - l.r, l.r * 2, l.r * 2); }
+      for (const c of cones) {
+        mctx.save(); mctx.translate(c.x, c.y); mctx.rotate(c.angle); mctx.globalAlpha = c.i;
+        mctx.drawImage(coneSprite(c.color), 0, (-c.len * c.spread) / 4, c.len, (c.len * c.spread) / 2);
+        mctx.restore();
+      }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(map, 0, 0, cw, ch);
+      ctx.restore();
+    },
+    // soft additive halo on top of everything
+    applyGlow(ctx, view) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const l of lights) {
+        const r = Math.min(l.r * 0.55, 90);
+        if (!visible(l, view)) continue;
+        ctx.globalAlpha = l.i * (l.r > 160 ? 0.07 : 0.17);
+        ctx.drawImage(glowSprite(l.color), l.x - r, l.y - r, r * 2, r * 2);
+      }
+      for (const l of flashes) {
+        if (!visible(l, view)) continue;
+        ctx.globalAlpha = Math.min(1, l.i * (l.life / l.max)) * 0.35;
+        ctx.drawImage(glowSprite(l.color), l.x - l.r * 0.7, l.y - l.r * 0.7, l.r * 1.4, l.r * 1.4);
+      }
+      for (const c of cones) {
+        ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.angle); ctx.globalAlpha = c.i * 0.2;
+        ctx.drawImage(coneSprite(c.color), 0, (-c.len * c.spread) / 4, c.len, (c.len * c.spread) / 2);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  };
+
+  // ====================================================================== post effects
+  const VS = 'attribute vec2 p; varying vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
+  const FS_BRIGHT = `precision mediump float; varying vec2 uv; uniform sampler2D tex; uniform vec2 px;
+    void main(){
+      vec3 c = (texture2D(tex, uv + px * vec2(-1.0,-1.0)).rgb + texture2D(tex, uv + px * vec2(1.0,-1.0)).rgb
+              + texture2D(tex, uv + px * vec2(-1.0, 1.0)).rgb + texture2D(tex, uv + px * vec2(1.0, 1.0)).rgb) * 0.25;
+      float hi = max(c.r, max(c.g, c.b));
+      float lo = min(c.r, min(c.g, c.b));
+      // bright and saturated pixels glow most; flat white glows less so text stays crisp
+      float k = smoothstep(0.62, 1.0, hi) * (0.55 + 0.75 * (hi - lo));
+      gl_FragColor = vec4(c * k, 1.0);
+    }`;
+  const FS_BLUR = `precision mediump float; varying vec2 uv; uniform sampler2D tex; uniform vec2 dir;
+    void main(){
+      vec3 c = texture2D(tex, uv).rgb * 0.227;
+      c += (texture2D(tex, uv + dir * 1.385).rgb + texture2D(tex, uv - dir * 1.385).rgb) * 0.316;
+      c += (texture2D(tex, uv + dir * 3.231).rgb + texture2D(tex, uv - dir * 3.231).rgb) * 0.070;
+      gl_FragColor = vec4(c, 1.0);
+    }`;
+  const FS_FINAL = `precision mediump float; varying vec2 uv;
+    uniform sampler2D tex, bloomA, bloomB;
+    uniform float bloom, aberr, aspect, time, hurt, bars, low;
+    uniform vec3 tint;
+    uniform vec4 waves[4];            // x, y (uv), radius, strength
+    void main(){
+      vec2 p = uv;
+      for (int i = 0; i < 4; i++) {
+        vec4 w = waves[i];
+        if (w.w > 0.001) {
+          vec2 d = (p - w.xy) * vec2(aspect, 1.0);
+          float len = length(d) + 0.0001;
+          float ring = exp(-pow((len - w.z) * 22.0, 2.0));
+          p -= (d / len) / vec2(aspect, 1.0) * ring * w.w * 0.028;
+        }
+      }
+      vec2 off = (p - 0.5) * (0.0009 + aberr * 0.012) * dot(p - 0.5, p - 0.5) * 4.0;
+      vec3 c;
+      c.r = texture2D(tex, p + off).r;
+      c.g = texture2D(tex, p).g;
+      c.b = texture2D(tex, p - off).b;
+      vec3 glow = texture2D(bloomA, p).rgb * 0.75 + texture2D(bloomB, p).rgb * 0.95;
+      c = 1.0 - (1.0 - c) * (1.0 - clamp(glow * bloom, 0.0, 1.0));     // screen blend: never blows out
+      float luma = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(luma), c, 1.12);                                     // saturation
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);                        // gentle contrast curve
+      c *= mix(tint, vec3(1.0), smoothstep(0.1, 0.8, luma));            // tinted shadows
+      vec2 v = (uv - 0.5) * vec2(1.0, 0.92);
+      float vig = smoothstep(0.80, 0.30, length(v));
+      c *= mix(0.66, 1.0, vig);
+      c = mix(c, vec3(0.85, 0.05, 0.2), hurt * (1.0 - vig) * 0.75);
+      float n = fract(sin(dot(uv * 800.0 + time, vec2(12.9898, 78.233))) * 43758.5453);
+      c += (n - 0.5) * 0.022;
+      if (uv.y < bars || uv.y > 1.0 - bars) c = vec3(0.03, 0.01, 0.06);
+      gl_FragColor = vec4(c, 1.0);
+    }`;
+
+  let gl = null, view = null, progs = null, quad = null, sceneTex = null, targets = [], size = [0, 0], dead = false;
+  const waves = [];
+  let aberr = 0, hurt = 0, bars = 0, barsTarget = 0, clock = 0, slowFrames = 0, autoLow = false;
+
+  function compile(fs) {
+    const mk = (type, src) => {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const p = gl.createProgram();
+    gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name.replace('[0]', '')] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+  function texture() {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  function target(w, h) {
+    const t = texture();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    return { t, f, w, h };
+  }
+  function setup() {
+    progs = { bright: compile(FS_BRIGHT), blur: compile(FS_BLUR), final: compile(FS_FINAL) };
+    quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    sceneTex = texture(); size = [0, 0]; targets = [];
+  }
+  function resize(w, h) {
+    if (size[0] === w && size[1] === h) return;
+    size = [w, h];
+    view.width = w; view.height = h;
+    for (const t of targets) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); }
+    const a = [Math.max(1, w >> 2), Math.max(1, h >> 2)], b = [Math.max(1, w >> 3), Math.max(1, h >> 3)];
+    targets = [target(a[0], a[1]), target(a[0], a[1]), target(b[0], b[1]), target(b[0], b[1])];
+  }
+  function pass(prog, out, binds) {
+    gl.useProgram(prog.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null);
+    gl.viewport(0, 0, out ? out.w : size[0], out ? out.h : size[1]);
+    binds.forEach(([name, tex], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(prog.u[name], i); });
+  }
+  const draw = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  const mode = () => (DD.save.settings.fx || 'auto');
+
+  DD.Post = {
+    get quality() { const m = mode(); return m === 'low' || (m === 'auto' && autoLow) || dead ? 'low' : 'high'; },
+    get webgl() { return !!gl && !dead; },
+    init(gameCanvas) {
+      view = document.createElement('canvas');
+      view.id = 'post';
+      view.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+      if (gameCanvas.parentNode) gameCanvas.parentNode.insertBefore(view, gameCanvas.nextSibling);
+      try {
+        gl = view.getContext('webgl', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
+        if (!gl) { dead = true; return; }
+        setup();
+        view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; view.style.display = 'none'; });
+        view.addEventListener('webglcontextrestored', () => { try { setup(); dead = false; } catch (err) { dead = true; } });
+      } catch (err) {
+        console.warn('Post effects unavailable:', err.message);
+        dead = true;
+      }
+      DD.on('hurt', () => { hurt = 1; aberr = Math.max(aberr, 0.8); });
+      DD.on('waveStart', () => { waves.length = 0; hurt = aberr = 0; });
+    },
+    shockwave(x, y, strength = 0.6) { if (waves.length >= MAX_WAVES) waves.shift(); waves.push({ x, y, s: Math.min(1, strength), t: 0 }); },
+    punch(a = 0.5) { aberr = Math.max(aberr, Math.min(1, a)); },
+    bars(on) { barsTarget = on ? 0.085 : 0; },
+    reset() { waves.length = 0; aberr = hurt = bars = barsTarget = 0; },
+    hide() { if (view) view.style.display = 'none'; },
+    // measures real frame times; in 'auto' mode a slow machine drops the heavy effects
+    measure(realDt) {
+      if (autoLow || mode() !== 'auto') return;
+      slowFrames = realDt > 0.0255 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+      if (slowFrames > 150) autoLow = true;
+    },
+    render(source, cam, grade, dt) {
+      clock = (clock + dt) % 100;
+      aberr = Math.max(0, aberr - dt * 3); hurt = Math.max(0, hurt - dt * 1.8);
+      bars = DD.damp(bars, barsTarget, 9, dt);
+      for (let i = waves.length - 1; i >= 0; i--) { waves[i].t += dt; if (waves[i].t > 0.6) waves.splice(i, 1); }
+      if (!gl || DD.Post.quality === 'low') { DD.Post.hide(); return; }
+      resize(source.width, source.height);
+      view.style.display = 'block';
+
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+
+      const [a, a2, b, b2] = targets;
+      pass(progs.bright, a, [['tex', sceneTex]]); gl.uniform2f(progs.bright.u.px, 1 / source.width, 1 / source.height); draw();
+      const blur = (src, tmp) => {
+        pass(progs.blur, tmp, [['tex', src.t]]); gl.uniform2f(progs.blur.u.dir, 1 / src.w, 0); draw();
+        pass(progs.blur, src, [['tex', tmp.t]]); gl.uniform2f(progs.blur.u.dir, 0, 1 / src.h); draw();
+      };
+      blur(a, a2);
+      pass(progs.blur, b, [['tex', a.t]]); gl.uniform2f(progs.blur.u.dir, 0, 0); draw(); // downsample
+      blur(b, b2); blur(b, b2);
+
+      const f = progs.final;
+      pass(f, null, [['tex', sceneTex], ['bloomA', a.t], ['bloomB', b.t]]);
+      const tint = hex(grade.tint || '#ffffff');
+      gl.uniform1f(f.u.bloom, grade.bloom === undefined ? 0.6 : grade.bloom);
+      gl.uniform1f(f.u.aberr, aberr);
+      gl.uniform1f(f.u.aspect, source.width / source.height);
+      gl.uniform1f(f.u.time, clock);
+      gl.uniform1f(f.u.hurt, hurt);
+      gl.uniform1f(f.u.bars, bars);
+      gl.uniform3f(f.u.tint, tint[0], tint[1], tint[2]);
+      const data = new Float32Array(MAX_WAVES * 4);
+      waves.forEach((w, i) => {
+        const k = w.t / 0.6;
+        data.set([(w.x - cam.x) / cam.w, 1 - (w.y - cam.y) / cam.h, 0.02 + k * 0.5, w.s * (1 - k)], i * 4);
+      });
+      gl.uniform4fv(f.u.waves, data);
+      draw();
+    }
+  };
+
+  function hex(c) { const n = parseInt(c.slice(1), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
+  DD.Light.TAU = TAU;
+})();
+
+</script>
+  <script>
 /* DONUT DRIFT — game flow, pickups, camera and rendering. */
 (function () {
   'use strict';
@@ -11561,6 +12553,41 @@
   let canvas, ctx, scale = 1, dpr = 1;
   const cam = { x: 0, y: 0, w: 1280, h: 720 };
   let time = 0, endTimer = 0, pausedFrom = 'playing', countdownLast = 0;
+  let zoomKick = 0, intro = null;
+  const view = { x: 0, y: 0, w: 1280, h: 720, theme: 'harbor' };
+
+  const SHOT_GLOW = { sprinkle: '#ff9ad2', icing: '#bff4ff', cherry: '#ff5a5a', candy: '#ff6a8a', popcorn: '#ffe9a0', pretzel: '#ffb45a' };
+  const BULLET_GLOW = { seed: '#d8ff4a', pellet: '#ffd24a', cheeseball: '#ffc040', pepperoni: '#ff5030', crownorb: '#c060ff', acid: '#7dff30' };
+  const BOSS_LINES = {
+    boss_don: '«Zeit für eine saure Abreibung.»',
+    boss_pizza: '«Extra scharf. Extra gepanzert.»',
+    boss_king: '«Kniet nieder vor der Säure!»'
+  };
+
+  // everything that moves and shines lights up the floor around it
+  function actorLights(run) {
+    const L = DD.Light, p = run.player;
+    if (G.state !== 'dying' && G.state !== 'gameover') {
+      const fx = Math.cos(p.angle), fy = Math.sin(p.angle);
+      L.add(p.x, p.y, 230, '#b9a8ff', 0.5);
+      L.add(p.x, p.y, 90, run.car.trail[1], 0.35);
+      L.cone(p.x + fx * 28, p.y + fy * 28, p.angle, p.boostTime > 0 ? 390 : 320, 1.15, '#ffedb8', 0.8);
+      if (p.boostTime > 0) L.add(p.x - fx * 45, p.y - fy * 45, 130, '#ff9a3d', 0.8);
+    }
+    const pts = DD.Trail.points;
+    for (let i = pts.length - 1; i >= 0; i -= 7) L.add(pts[i].x, pts[i].y, 70, run.car.trail[0], 0.3);
+    for (let i = 0, n = Math.min(60, run.shots.length); i < n; i++) { const s = run.shots[i]; L.add(s.x, s.y - (s.z || 0), 46, SHOT_GLOW[s.kind] || '#ffffff', 0.5); }
+    for (let i = 0, n = Math.min(90, run.ebullets.length); i < n; i++) { const b = run.ebullets[i]; L.add(b.x, b.y, 44, BULLET_GLOW[b.kind] || '#ff5030', 0.6); }
+    for (let i = 0, n = Math.min(60, run.pickups.length); i < n; i++) {
+      const q = run.pickups[i];
+      if (q.type === 'crate') L.add(q.x, q.y, 110, '#ffd93d', 0.7);
+      else L.add(q.x, q.y, 28, q.type === 'heart' ? '#ff6080' : '#ffd36b', 0.4);
+    }
+    if (run.mod && run.mod.dark) { // in the blackout every villain glows faintly in his own colour
+      for (let i = 0, n = Math.min(70, run.enemies.length); i < n; i++) { const e = run.enemies[i]; if (!e.dead) L.add(e.x, e.y, 64 + e.r, e.color || '#d8ff4a', 0.42); }
+    }
+    if (run.boss && !run.boss.dead) L.add(run.boss.x, run.boss.y, 260, run.boss.color || '#d8ff4a', 0.5);
+  }
 
   const themeFor = (wave) => (wave <= 5 ? 'harbor' : wave <= 10 ? 'market' : 'castle');
 
@@ -11573,7 +12600,7 @@
   }
   function summary() {
     const r = DD.run;
-    return { wave: r.wave, kills: r.kills, loops: r.loops, bestLoop: r.bestLoop, time: r.time, damage: r.damageDealt, level: r.level, car: r.car, difficulty: r.difficulty };
+    return { wave: r.wave, kills: r.kills, loops: r.loops, bestLoop: r.bestLoop, time: r.time, damage: r.damageDealt, level: r.level, contracts: r.contractsDone || 0, car: r.car, difficulty: r.difficulty };
   }
 
   const G = (DD.Game = {
@@ -11585,13 +12612,21 @@
       canvas = c; ctx = canvas.getContext('2d', { alpha: false });
       window.addEventListener('resize', G.resize);
       document.addEventListener('visibilitychange', () => { if (document.hidden) G.pause(); });
+      DD.Post.init(c);
+      DD.on('loop', (d) => {
+        if (d.count < 1) return;
+        zoomKick = Math.max(zoomKick, Math.min(0.065, d.count * 0.007));
+        DD.Post.shockwave(d.x, d.y, Math.min(1, 0.3 + d.count * 0.07));
+        if (d.count >= 6) DD.Post.punch(0.6);
+        DD.Light.flash(d.x, d.y, 160 + Math.min(220, d.count * 22), DD.run.car.trail[1], 0.9, 0.5);
+      });
       G.resize();
     },
     resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-      scale = Math.min(canvas.height / DD.VIEW_H, canvas.width / 1040);
+      scale = Math.min(canvas.height / DD.VIEW_H, canvas.width / 1000);
       cam.w = canvas.width / scale; cam.h = canvas.height / scale;
     },
 
@@ -11614,7 +12649,10 @@
       run.boss = null;
       DD.recomputeStats(run);
       DD.Player.reset(); DD.Trail.reset(); DD.FX.reset(); DD.Weapons.reset();
+      DD.Light.reset(); DD.Post.reset(); DD.Scenery.reset(themeFor(run.wave));
+      intro = null; zoomKick = 0;
       DD.Enemies.startWave(run.wave);
+      const twistSub = DD.Twist.startWave(run.wave, themeFor(run.wave), run.wave % 5 === 0);
       G.state = 'playing'; countdownLast = 0;
       G.snapCamera();
       DD.Input.clear();
@@ -11629,7 +12667,9 @@
         sub = (t[id] && t[id].name) || 'Boss!';
       } else if (run.wave === 1) sub = 'Fahr im Kreis um die Gauner!';
       else sub = DD.pick(['Das Sauer-Syndikat rückt an', 'Gib Zucker!', 'Mehr Ringe, mehr Rache', 'Heute wird gebacken', 'Halte deine Spur sauber']);
-      DD.UI.banner(isBoss ? 'BOSS – WELLE ' + run.wave : 'WELLE ' + run.wave, sub, 2.2);
+      if (twistSub) sub = twistSub;
+      run.introDone = !isBoss;
+      DD.UI.banner(isBoss ? 'BOSS – WELLE ' + run.wave : 'WELLE ' + run.wave, isBoss ? '' : sub, isBoss ? 1.1 : (twistSub ? 3.2 : 2.2));
       DD.emit('waveStart', { wave: run.wave });
     },
     endWave() {
@@ -11720,7 +12760,7 @@
       commitStats(); DD.checkUnlocks();
       G.state = 'menu'; DD.run = null;
       DD.Audio.stopEngine(); DD.Audio.music('menu');
-      DD.FX.reset();
+      DD.FX.reset(); DD.Light.reset(); DD.Post.reset(); DD.Post.hide();
       DD.UI.show('title', {});
     },
     restart() {
@@ -11760,7 +12800,7 @@
       const run = DD.run;
       run.kills++;
       const type = (DD.Enemies.TYPES && DD.Enemies.TYPES[e.type]) || {};
-      const value = e.value !== undefined ? e.value : (type.value || 1);
+      const value = (e.value !== undefined ? e.value : (type.value || 1)) * ((run.mod && run.mod.drop) || 1);
       const luck = 1 + Math.max(0, run.stats.luck) / 50;
       const looped = info && info.source === 'loop';
       const whole = Math.floor(value) + (DD.chance(value % 1) ? 1 : 0);
@@ -11838,6 +12878,29 @@
       }
     },
 
+    // ---------- boss entrance: slow motion, cinema bars, the camera swings over to the villain ----------
+    updateIntro(dt) {
+      const run = DD.run;
+      if (G.state !== 'playing') { if (intro) { intro = null; DD.Post.bars(false); } return; }
+      if (!intro && !run.introDone && run.boss && run.waveTime > 1.3) {
+        run.introDone = true;
+        intro = { t: 0, dur: 2.8 };
+        DD.FX.slowmo(0.22, 2.5);
+        run.player.invuln = Math.max(run.player.invuln, 1.4);
+        DD.Post.bars(true);
+        DD.Audio.play('boss_roar');
+        DD.UI.banner(run.boss.name || 'Boss', BOSS_LINES[run.boss.type] || '', 2.4);
+      }
+      if (!intro) return;
+      intro.t += dt;
+      if (intro.t >= intro.dur || !run.boss) { intro = null; DD.Post.bars(false); }
+    },
+    introWeight() {
+      if (!intro) return 0;
+      const k = DD.clamp(Math.min(intro.t / 0.7, (intro.dur - intro.t) / 0.6), 0, 1);
+      return k * k * (3 - 2 * k);
+    },
+
     // ---------- loop ----------
     direction() {
       const I = DD.Input;
@@ -11853,14 +12916,17 @@
     },
     step(dt) {
       const run = DD.run, p = run.player;
+      DD.Scenery.update(dt, run);
+      DD.Light.update(dt);
       if (G.state === 'playing') {
         run.time += dt; run.waveTime += dt;
         DD.Player.update(dt, G.direction(), DD.Input.drift);
         DD.Trail.update(dt);
+        DD.Twist.update(dt);
         DD.Enemies.update(dt);
         if (G.state !== 'playing') return;
         DD.Weapons.update(dt);
-        G.updatePickups(dt, false);
+        G.updatePickups(dt, !!(run.mod && run.mod.magnet));
         const left = Math.ceil(run.waveDuration - run.waveTime);
         if (run.wave % 5 !== 0 && left <= 3 && left >= 1 && left !== countdownLast) { countdownLast = left; DD.Audio.play('countdown'); }
         if (DD.Enemies.isWaveCleared()) G.endWave();
@@ -11908,11 +12974,19 @@
           DD.Audio.engine(DD.clamp(Math.hypot(p.vx, p.vy) / 480, 0, 1), p.drifting, p.boostTime > 0);
           DD.Audio.intensity(DD.run.boss ? 1 : DD.clamp(DD.run.enemies.length / 45, 0, 1));
         }
+        G.updateIntro(realDt);
+        zoomKick = DD.damp(zoomKick, 0, 6, realDt);
+        if (G.state === 'playing') DD.Post.measure(realDt);
         G.updateCamera(realDt);
       } else if (DD.run && s !== 'paused') {
         DD.FX.timeScale(realDt);
       }
-      if (DD.run && G.state !== 'menu') G.render();
+      if (DD.run && G.state !== 'menu') {
+        G.render();
+        DD.Post.render(canvas, view, DD.Scenery.grade(view.theme), realDt);
+      } else DD.Post.hide();
+      DD.Twist.frame();
+      if (DD.Story) DD.Story.update(realDt);
       DD.UI.frame(realDt);
       if (DD.Touch) DD.Touch.frame();
       I.endFrame();
@@ -11921,7 +12995,9 @@
     // ---------- camera and rendering ----------
     cameraTarget() {
       const p = DD.run.player;
-      const tx = p.x + p.vx * 0.22 - cam.w / 2, ty = p.y + p.vy * 0.18 - cam.h / 2;
+      let tx = p.x + p.vx * 0.22 - cam.w / 2, ty = p.y + p.vy * 0.18 - cam.h / 2;
+      const k = G.introWeight(), b = DD.run.boss;
+      if (k > 0 && b) { tx = DD.lerp(tx, b.x - cam.w / 2, k); ty = DD.lerp(ty, b.y - cam.h / 2, k); }
       const clampAxis = (v, size, view) => (view >= size + MARGIN * 2 ? (size - view) / 2 : DD.clamp(v, -MARGIN, size + MARGIN - view));
       return [clampAxis(tx, DD.ARENA.w, cam.w), clampAxis(ty, DD.ARENA.h, cam.h)];
     },
@@ -11934,12 +13010,20 @@
       const run = DD.run, p = run.player;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#120a24'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      const ox = cam.x - DD.FX.shakeX, oy = cam.y - DD.FX.shakeY;
-      ctx.setTransform(scale, 0, 0, scale, -ox * scale, -oy * scale);
+      const z = 1 + zoomKick + G.introWeight() * 0.24, s = scale * z;
+      view.w = cam.w / z; view.h = cam.h / z; view.theme = themeFor(run.wave);
+      view.x = cam.x + (cam.w - view.w) / 2 - DD.FX.shakeX;
+      view.y = cam.y + (cam.h - view.h) / 2 - DD.FX.shakeY;
+      ctx.setTransform(s, 0, 0, s, -view.x * s, -view.y * s);
 
-      const g = DD.Art.getGround(themeFor(run.wave), DD.ARENA.w, DD.ARENA.h, 7);
+      DD.Light.begin();
+      const g = DD.Art.getGround(view.theme, DD.ARENA.w, DD.ARENA.h, 7);
       ctx.drawImage(g.canvas, g.x, g.y);
+      DD.Scenery.drawGround(ctx, view, time);
       DD.FX.drawDecals(ctx);
+      DD.Twist.drawGround(ctx, time);
+      actorLights(run);
+      DD.Light.applyGround(ctx, view, DD.Scenery.grade(view.theme).ambient);
       DD.Trail.draw(ctx, time);
       DD.Weapons.drawUnder(ctx);
       DD.Enemies.drawUnder(ctx);
@@ -11967,9 +13051,12 @@
           }
         }
       }
+      DD.Twist.drawOver(ctx, time);
+      DD.Scenery.drawOver(ctx, view, time);
       DD.Weapons.drawShots(ctx);
       DD.Enemies.drawBullets(ctx);
       DD.FX.draw(ctx);
+      DD.Light.applyGlow(ctx, view);
       DD.Trail.drawPreviewCount(ctx);
 
       if (G.state === 'playing') {

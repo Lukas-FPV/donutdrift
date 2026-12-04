@@ -1,8 +1,6 @@
 # DONUT DRIFT – Die Sauer-Syndikat-Affäre
 
-**Jetzt spielen:** https://lukas-fpv.github.io/donutdrift/
-
-Läuft im Browser am PC, mit Gamepad und am Handy im Querformat.
+**Starten:** `DONUT-DRIFT.html` (eine einzige Datei) oder `index.html` doppelklicken (Chrome oder Edge). Keine Installation, kein Internet nötig.
 
 ## Spielidee
 Dein Lieferwagen zieht eine Zuckerguss-Spur. Kreuzt du sie, schliesst sich ein Ring und alles darin wird
@@ -24,3 +22,13 @@ Dein Lieferwagen zieht eine Zuckerguss-Spur. Kreuzt du sie, schliesst sich ein R
 - Ringe ab 3 Gegnern schützen dich kurz, ab 5 heilen sie dich.
 - Gegner, die im Ring sterben, lassen öfter Bonus-Donuts fallen.
 - Zwei gleiche Waffen derselben Stufe lassen sich verschmelzen.
+
+## Für Entwickler
+`CONTRACT.md` beschreibt die Module. Tests (Node):
+`node dev/sim.js 3 1 rosa 1.4` (Bot spielt), `node dev/stress.js` (alle Wagen, Items, Waffen).
+
+## Neu in V3
+- **Zuckerfelder:** jeder Ring bleibt als Feld liegen (bremst, schadet, heilt). Ring im Feld = Glasur-Kombo.
+- **Mutationen:** ab Welle 2 ändert jede Welle die Regeln (Rushhour, Blackout, Glatteis, Elite-Jagd, Zuckersturm, Sauerregen).
+- **Arena-Gefahren:** Hafen = Kranlasten, Markt = Einkaufswagen, Burg = Säurestrahlen. Treffen auch Gegner.
+- **Aufträge:** ein Bonus-Ziel pro Welle. **Story:** Prolog, Fahrer-Sprüche, Boss-Niederlagen. 4. Schärfegrad «Alarm».
