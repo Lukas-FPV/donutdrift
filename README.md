@@ -14,7 +14,7 @@ Dein Lieferwagen zieht eine Zuckerguss-Spur. Kreuzt du sie, schliesst sich ein R
 | Pause | Esc oder P | Start | Pause-Knopf oben rechts |
 
 ## Inhalt
-15 Wellen und Endlosmodus, 3 Bosse, 11 Autos (10 freischaltbar, 6 davon in der Tuning-Halle), 9 Waffen mit 4 Stufen, 50 Teile,
+15 Wellen und Endlosmodus, 3 Bosse, 11 Autos (10 freischaltbar, 6 davon in der Tuning-Halle), 17 Waffen mit 4 Stufen, 90 Teile,
 3 Schwierigkeitsgrade, eigene Grafik, Musik und Soundeffekte (alles per Code erzeugt).
 
 ## Tipps
@@ -32,6 +32,12 @@ Dein Lieferwagen zieht eine Zuckerguss-Spur. Kreuzt du sie, schliesst sich ein R
 - **Mutationen:** ab Welle 2 ändert jede Welle die Regeln (Rushhour, Blackout, Glatteis, Elite-Jagd, Zuckersturm, Sauerregen).
 - **Arena-Gefahren:** Hafen = Kranlasten, Markt = Einkaufswagen, Burg = Säurestrahlen. Treffen auch Gegner.
 - **Aufträge:** ein Bonus-Ziel pro Welle. **Story:** Prolog, Fahrer-Sprüche, Boss-Niederlagen. 4. Schärfegrad «Alarm».
+
+## Neu in V6
+- **Stabiler:** Absturz behoben, wenn ein Boss durch Gegenschaden stirbt. Bosse blinken bei Dauerfeuer nicht mehr durchgehend weiss.
+- **Besserer Einstieg:** die Story verdeckt die Einführung nicht mehr, und im ersten Laden reicht das Geld immer für etwas.
+- **Handy:** grössere Texte auf kleinen Bildschirmen.
+- **Balance:** Mitternachts-Croissant und Vespa halten mehr aus, der Endlosmodus wird nach Welle 15 stetig härter.
 
 ## Neu in V5
 - **8 neue Waffen mit eigenen Mechaniken:** Crème-brûlée-Brenner (Brand), Wunderkerzen-Rakete (zielsuchend), Zuckerstrahl-Laser (durchbohrt alles), Teigroller-Stampfer (betäubt rundum), Schoko-Gatling (dreht hoch), Münzschleuder (stärker mit vollem Beutel), Sirup-Spritze (heilt) und Eiskugel-Werfer (friert ein).
