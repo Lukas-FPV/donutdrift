@@ -35,7 +35,7 @@ Dein Lieferwagen zieht eine Zuckerguss-Spur. Kreuzt du sie, schliesst sich ein R
 
 ## Neu in V6
 - **Stabiler:** Absturz behoben, wenn ein Boss durch Gegenschaden stirbt. Bosse blinken bei Dauerfeuer nicht mehr durchgehend weiss.
-- **Besserer Einstieg:** die Story verdeckt die Einführung nicht mehr, und im ersten Laden reicht das Geld immer für etwas.
+- **Besserer Einstieg:** die Story verdeckt die Einführung nicht mehr, und im ersten Laden reicht das Geld immer für etwas. Beim allerersten Spiel zeigt ein Kreis, wo man fahren muss, und die Zuckerspur ist in den ersten zwei Wellen länger, damit der erste Ring sicher klappt.
 - **Handy:** grössere Texte auf kleinen Bildschirmen.
 - **Balance:** Mitternachts-Croissant und Vespa halten mehr aus, der Endlosmodus wird nach Welle 15 stetig härter.
 

@@ -1009,7 +1009,7 @@ body.tc-on .dd-hudright { gap: 46px; } /* the pause button is enlarged for thumb
     "Meine Regeln: Fahr im Kreis, schliess den Ring, bring alle zum Schmelzen. Los geht's!": "My rules: drive in circles, close the ring, melt them all. Let's go!", 'Fahrerin': 'Driver',
 
     // ---------- signs in the city ----------
-    'ZUCKERHAFEN': 'SUGAR PORT', 'SAUER & CO': 'SOUR & CO', 'ZUCKER': 'SUGAR', 'GLASUR': 'GLAZE', 'HAFEN 7': 'DOCK 7', 'STREUSEL': 'SPRINKLES', 'LADEZONE': 'LOADING', 'LANGSAM': 'SLOW', 'FRISCH!': 'FRESH!', 'MARKTPLATZ': 'MARKET',
+    'ZUCKERHAFEN': 'SUGAR PORT', 'SAUER & CO': 'SOUR & CO', 'ZUCKER': 'SUGAR', 'GLASUR': 'GLAZE', 'HAFEN 7': 'DOCK 7', 'STREUSEL': 'SPRINKLES', 'LADEZONE': 'CARGO', 'LANGSAM': 'SLOW', 'FRISCH!': 'FRESH!', 'MARKTPLATZ': 'MARKET',
     'BÄCKEREI': 'BAKERY', 'KONDITOREI': 'PASTRIES', 'GLACE': 'GELATO', 'BROT & CO': 'BREAD & CO', 'CAFÉ ZIMT': 'CAFÉ SPICE', 'PRALINÉS': 'PRALINES', 'KAFFEE': 'COFFEE',
 
     // ---------- weapons ----------
@@ -1079,7 +1079,7 @@ body.tc-on .dd-hudright { gap: 46px; } /* the pause button is enlarged for thumb
     'Bitte dreh dein Gerät ins Querformat': 'Please turn your device to landscape', 'Die Sauer-Syndikat-Affäre': 'The Sour Syndicate Affair',
 
     // ---------- first run and video offers ----------
-    'Fahr los': 'Start driving', 'Daumen auf die Strasse und ziehen': 'Put your thumb on the road and drag', 'Kreise Gegner ein und kreuze deine eigene Spur': 'Circle enemies and cross your own trail', 'Halten = driften · Loslassen = Boost': 'Hold = drift · Let go = boost', 'DRIFT halten, dann loslassen = Boost': 'Hold DRIFT, then let go = boost', 'Perfekt! Vollere Ringe machen mehr Schaden': 'Perfect! Fuller rings deal more damage',
+    'Fahr los': 'Start driving', 'Daumen auf die Strasse und ziehen': 'Put your thumb on the road and drag', 'Kreise Gegner ein und kreuze deine eigene Spur': 'Circle enemies and cross your own trail', 'Fahr den Kreis um die Gegner und schliess ihn': 'Drive the circle around the enemies and close it', 'Halten = driften · Loslassen = Boost': 'Hold = drift · Let go = boost', 'DRIFT halten, dann loslassen = Boost': 'Hold DRIFT, then let go = boost', 'Perfekt! Vollere Ringe machen mehr Schaden': 'Perfect! Fuller rings deal more damage',
     'Weiterbacken': 'Revive', 'Video ansehen und mit halbem Leben weiterfahren': 'Watch a video and carry on with half health', 'Gratis mit Video': 'Free with video', 'Gerade ist kein Video verfügbar.': 'No video available right now.'
   };
 
@@ -8106,7 +8106,7 @@ body.tc-on .dd-hudright { gap: 46px; } /* the pause button is enlarged for thumb
     },
     update(dt) {
       cooldown -= dt;
-      const max = DD.run.stats.trailLen;
+      const max = DD.run.stats.trailLen * (DD.Tutor && DD.Tutor.running ? 2 : 1); // first run: rings close easily
       while (pts.length > 1 && pts[pts.length - 1].s - pts[0].s > max) pts.shift();
       burn(dt);
       updatePreview();
@@ -14952,7 +14952,7 @@ body.tc-on .dd-hudright { gap: 46px; } /* the pause button is enlarged for thumb
   const touch = () => !!(DD.Touch && DD.Touch.enabled);
   const STEPS = [
     { html: () => (touch() ? _t('Daumen auf die Strasse und ziehen') : letters.map(key).join('') + ' ' + _t('Fahr los')), done: () => moved > 1.1 },
-    { html: () => _t('Kreise Gegner ein und kreuze deine eigene Spur'), done: () => false },
+    { html: () => _t('Fahr den Kreis um die Gegner und schliess ihn'), done: () => false },
     { html: () => _t('Perfekt! Vollere Ringe machen mehr Schaden'), done: () => t > 2.6 },
     { html: () => (touch() ? _t('DRIFT halten, dann loslassen = Boost') : key(_t('Leertaste')) + ' ' + _t('Halten = driften · Loslassen = Boost')), done: () => false }
   ];
@@ -14977,7 +14977,44 @@ body.tc-on .dd-hudright { gap: 46px; } /* the pause button is enlarged for thumb
   }
   function stop() { step = -1; if (box) box.classList.remove('on'); }
 
+  // step 2: a dashed road around the nearest group shows the ring to drive
+  let guide = null;
+  function findGroup(run) {
+    const p = run.player; let near = null, nd = Infinity;
+    for (const e of run.enemies) { if (e.dead || e.spawnT > 0 || e.boss) continue; const d = DD.dist2(e.x, e.y, p.x, p.y); if (d < nd) { nd = d; near = e; } }
+    if (!near) return null;
+    let cx = 0, cy = 0, n = 0;
+    for (const e of run.enemies) if (!e.dead && DD.dist2(e.x, e.y, near.x, near.y) < 200 * 200) { cx += e.x; cy += e.y; n++; }
+    cx /= n; cy /= n; let r = 0;
+    for (const e of run.enemies) if (!e.dead && DD.dist2(e.x, e.y, near.x, near.y) < 200 * 200) r = Math.max(r, Math.hypot(e.x - cx, e.y - cy) + e.r);
+    return { x: cx, y: cy, r: Math.min(210, Math.max(115, r + 70)), n };
+  }
+
   DD.Tutor = {
+    drawWorld(ctx, time) {
+      if (step !== 1 || !DD.run || DD.Game.state !== 'playing') { guide = null; return; }
+      const g = findGroup(DD.run);
+      if (!g) return;
+      if (!guide) guide = g;
+      const k = 0.08; guide.x += (g.x - guide.x) * k; guide.y += (g.y - guide.y) * k; guide.r += (g.r - guide.r) * k; // glide, no jumps
+      const p = DD.run.player, dir = Math.atan2(p.y - guide.y, p.x - guide.x);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.setLineDash([26, 22]); ctx.lineDashOffset = -time * 70;
+      ctx.globalAlpha = 0.55 + Math.sin(time * 5) * 0.15;
+      ctx.lineWidth = 16; ctx.strokeStyle = 'rgba(26,11,38,.8)';
+      ctx.beginPath(); ctx.arc(guide.x, guide.y, guide.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 8; ctx.strokeStyle = '#fff1d6';
+      ctx.beginPath(); ctx.arc(guide.x, guide.y, guide.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 0.9;
+      for (let i = 1; i <= 3; i++) { // arrows running round from the car's side
+        const a = dir + i * 1.25 + (time * 0.9 % 1.25), x = guide.x + Math.cos(a) * guide.r, y = guide.y + Math.sin(a) * guide.r;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.PI / 2);
+        ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-9, -11); ctx.lineTo(-9, 11); ctx.closePath();
+        ctx.lineWidth = 5; ctx.strokeStyle = '#1a0b26'; ctx.stroke(); ctx.fillStyle = '#ff4f9a'; ctx.fill(); ctx.restore();
+      }
+      ctx.restore();
+    },
     get running() { return step >= 0 && !!DD.run && DD.run.wave <= 2; },
     begin() { if (!document.body) return; if (!box) build(); moved = 0; go(0);
       if (DD.Story) { DD.Story.hide(); DD.save.seenPrologue = false; } // the story waits until the driving works
@@ -15527,6 +15564,7 @@ body.tc-on .dd-hudright { gap: 46px; } /* the pause button is enlarged for thumb
       actorLights(run);
       DD.Light.applyGround(ctx, view, DD.Scenery.grade(view.theme).ambient);
       DD.Trail.draw(ctx, time);
+      if (DD.Tutor && DD.Tutor.drawWorld) DD.Tutor.drawWorld(ctx, time);
       DD.Weapons.drawUnder(ctx);
       DD.Enemies.drawUnder(ctx);
       for (const q of run.pickups) DD.Art.pickup(ctx, q);
